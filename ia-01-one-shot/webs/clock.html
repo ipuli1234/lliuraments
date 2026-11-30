@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Swiss Railway Clock — Canvas</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #eceff1;
+    font-family: Helvetica, Arial, sans-serif;
+  }
+  canvas {
+    width: min(90vmin, 640px);
+    height: min(90vmin, 640px);
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, .25);
+  }
+</style>
+</head>
+<body>
+<canvas id="clock" width="640" height="640" aria-label="Rellotge analògic d'estació de trens suís"></canvas>
+<script>
+(function () {
+  "use strict";
+
+  var canvas = document.getElementById("clock");
+  var ctx = canvas.getContext("2d");
+
+  var SIZE = 640;          // logical drawing size
+  var CX = SIZE / 2;
+  var CY = SIZE / 2;
+
+  // Crisp rendering on high-DPI screens.
+  var dpr = window.devicePixelRatio || 1;
+  canvas.width = SIZE * dpr;
+  canvas.height = SIZE * dpr;
+  ctx.scale(dpr, dpr);
+
+  var BLACK = "#111111";
+  var GREEN = "#00913A";   // green second hand
+
+  function drawHand(angle, length, width, color, tail) {
+    // A flat rectangular hand, from a small tail behind the centre to `length` ahead.
+    ctx.save();
+    ctx.translate(CX, CY);
+    ctx.rotate(angle);
+    ctx.fillStyle = color;
+    ctx.fillRect(-tail, -width / 2, length + tail, width);
+    ctx.restore();
+  }
+
+  function draw() {
+    var now = new Date();
+    var h = now.getHours() % 12;
+    var m = now.getMinutes();
+    var s = now.getSeconds();
+
+    ctx.clearRect(0, 0, SIZE, SIZE);
+
+    // --- Dial -----------------------------------------------------------
+    // White face.
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(CX, CY, SIZE / 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Thin black rim ring near the edge (classic Hilfiker outline).
+    ctx.strokeStyle = BLACK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(CX, CY, SIZE / 2 - 14, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // --- Minute / hour markers ------------------------------------------
+    // Minute markers: thin lines. Hour markers: thick rectangular bars.
+    var rOuter = SIZE / 2 - 22;
+    var rInnerThin = rOuter - 14;
+    var rInnerBar = rOuter - 34;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = BLACK;
+    for (var i = 0; i < 60; i += 1) {
+      var isHour = i % 5 === 0;
+      var angle = (i / 60) * Math.PI * 2 - Math.PI / 2;
+      var rIn = isHour ? rInnerBar : rInnerThin;
+      ctx.save();
+      ctx.lineWidth = isHour ? 12 : 2;
+      ctx.beginPath();
+      ctx.moveTo(CX + Math.cos(angle) * rIn, CY + Math.sin(angle) * rIn);
+      ctx.lineTo(CX + Math.cos(angle) * rOuter, CY + Math.sin(angle) * rOuter);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // --- Hands ----------------------------------------------------------
+    // Angles measured from 12 o'clock, clockwise.
+    var aHour = ((h + m / 60) / 12) * Math.PI * 2 - Math.PI / 2;
+    var aMin = ((m + s / 60) / 60) * Math.PI * 2 - Math.PI / 2;
+    var aSec = (s / 60) * Math.PI * 2 - Math.PI / 2;
+
+    // Hour hand: short black bar.
+    drawHand(aHour, SIZE * 0.26, 16, BLACK, 0);
+
+    // Minute hand: long black bar, slightly wider, extends past the markers.
+    drawHand(aMin, SIZE * 0.40, 14, BLACK, 0);
+
+    // Second hand: green baton — thin green line with a green disc at the tip.
+    ctx.save();
+    ctx.translate(CX, CY);
+    ctx.rotate(aSec);
+    ctx.fillStyle = GREEN;
+    ctx.fillRect(-SIZE * 0.06, -2.5, SIZE * 0.44, 5);          // shaft (with tail)
+    ctx.beginPath();
+    ctx.arc(SIZE * 0.34, 0, 17, 0, Math.PI * 2);              // disc at the tip
+    ctx.fill();
+    ctx.restore();
+
+    // Centre cap.
+    ctx.fillStyle = BLACK;
+    ctx.beginPath();
+    ctx.arc(CX, CY, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // "SBB CFF FFS" style label, as on real station clocks.
+    ctx.fillStyle = BLACK;
+    ctx.font = "bold 34px Helvetica, Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("SBB CFF FFS", CX, CY - SIZE * 0.22);
+  }
+
+  draw();
+  // Redraw every second (aligned to the next second boundary for a
+  // snappy "jump to the minute" feel, like the original station clock).
+  setInterval(draw, 1000);
+}());
+</script>
+</body>
+</html>

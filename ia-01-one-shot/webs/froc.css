@@ -1,0 +1,178 @@
+/* ============================================================
+   FROC! – estils del joc
+   ============================================================ */
+
+:root {
+  --fons: #101018;
+  --marc: #1c2030;
+  --contorns: #2e3450;
+  --accent: #7fdc56;
+  --aigua: #3fb2e8;
+  --text: #d8e0f0;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 50% 0%, #1b2340 0%, var(--fons) 70%);
+  font-family: "Courier New", Courier, monospace;
+  color: var(--text);
+  padding: 16px;
+}
+
+.marc {
+  background: var(--marc);
+  border: 3px solid var(--contorns);
+  border-radius: 12px;
+  padding: 14px 16px 12px;
+  box-shadow:
+    0 0 0 4px #12141f,
+    0 18px 48px rgba(0, 0, 0, 0.7);
+  max-width: 520px;
+}
+
+/* ---- barra HUD ---- */
+
+.hud {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  background: #12141f;
+  border: 2px solid var(--contorns);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.hud__bloc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.hud__etiqueta {
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #7a84a8;
+}
+
+.hud__valor {
+  font-size: 16px;
+  font-weight: bold;
+  color: var(--accent);
+  text-shadow: 0 0 6px rgba(127, 220, 86, 0.6);
+}
+
+/* ---- tauler de joc ---- */
+
+.tauler {
+  position: relative;
+  line-height: 0; /* evita espais extra del canvas */
+}
+
+#joc {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 480 / 512;
+  background: #000;
+  border: 2px solid var(--contorns);
+  border-radius: 8px;
+  image-rendering: pixelated; /* els sprites es veuen nítids, no borrosos */
+  image-rendering: crisp-edges;
+}
+
+/* capa de missatges (inici, mort, fi de partida) */
+
+.capa-missatge {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(6, 8, 14, 0.82);
+  border-radius: 8px;
+  line-height: 1.4;
+  text-align: center;
+  transition: opacity 0.25s ease;
+}
+
+.capa-missatge.amagada {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#missatge-titol {
+  font-size: 34px;
+  letter-spacing: 6px;
+  color: var(--accent);
+  text-shadow: 0 0 12px rgba(127, 220, 86, 0.8);
+}
+
+#missatge-text {
+  font-size: 14px;
+  color: var(--text);
+}
+
+#btn-inici {
+  margin-top: 6px;
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #0c0f16;
+  background: var(--accent);
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 22px;
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(127, 220, 86, 0.55);
+}
+
+#btn-inici:hover {
+  filter: brightness(1.15);
+}
+
+#btn-inici:active {
+  transform: translateY(1px);
+}
+
+kbd {
+  background: #262c44;
+  border: 1px solid #3c4468;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 12px;
+}
+
+/* ---- peu ---- */
+
+.peu {
+  margin-top: 10px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #8a93b4;
+  text-align: center;
+}
+
+.peu strong {
+  color: var(--aigua);
+}
+
+.peu strong:first-of-type {
+  color: #ff7a6e;
+}

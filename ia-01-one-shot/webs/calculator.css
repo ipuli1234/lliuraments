@@ -1,0 +1,259 @@
+/* ==========================================================================
+   SANTRONIC 90S — retro calculator styling
+   Brushed-aluminium body, dark bezel, red LED display, pill-shaped keys.
+   ========================================================================== */
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 12px;
+  background: #b9bcc0;
+  background-image: radial-gradient(ellipse at 50% 40%, #c9ccd0 0%, #9ea2a7 75%, #7d8186 100%);
+  font-family: Helvetica, Arial, sans-serif;
+}
+
+/* --------------------------------------------------------------------------
+   Calculator body
+   -------------------------------------------------------------------------- */
+.calc {
+  width: min(360px, 94vw);
+  padding: 14px 16px 20px;
+  border-radius: 18px;
+  background:
+    /* fine vertical brush striations */
+    repeating-linear-gradient(90deg,
+      rgba(255, 255, 255, .28) 0 1px,
+      rgba(255, 255, 255, 0) 1px 3px,
+      rgba(0, 0, 0, .045) 3px 4px,
+      rgba(255, 255, 255, 0) 4px 6px),
+    linear-gradient(105deg, #dfe1e3 0%, #c3c7cb 30%, #d8dadc 55%, #b7bbc0 80%, #cfd2d5 100%);
+  background-blend-mode: normal;
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, .45),
+    0 2px 6px rgba(0, 0, 0, .3),
+    inset 0 1px 0 rgba(255, 255, 255, .55),
+    inset 0 -2px 6px rgba(0, 0, 0, .18);
+}
+
+/* --------------------------------------------------------------------------
+   Display
+   -------------------------------------------------------------------------- */
+.bezel {
+  padding: 12px 12px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #3f4245 0%, #2b2d30 55%, #212325 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, .75),
+    inset 0 -1px 0 rgba(255, 255, 255, .08),
+    0 1px 0 rgba(255, 255, 255, .45);
+}
+
+.display {
+  position: relative;
+  height: 74px;
+  padding: 10px 14px 8px;
+  border-radius: 6px;
+  background:
+    radial-gradient(ellipse at 78% 45%, rgba(40, 255, 120, .22) 0%, rgba(40, 255, 120, 0) 60%),
+    linear-gradient(175deg, #03150a 0%, #020f07 60%, #010a05 100%);
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, .9),
+    inset 0 0 18px rgba(30, 255, 120, .12);
+  overflow: hidden;
+}
+
+/* Faint scanline texture over the glass */
+.display::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg,
+    rgba(0, 0, 0, .16) 0 1px,
+    rgba(0, 0, 0, 0) 1px 3px);
+  border-radius: inherit;
+}
+
+.expr,
+.result {
+  font-family: "Consolas", "Menlo", "Courier New", monospace;
+  color: #3dff7a;
+  text-shadow: 0 0 6px rgba(60, 255, 120, .85), 0 0 14px rgba(40, 255, 110, .45);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.expr {
+  min-height: 15px;
+  font-size: 13px;
+  line-height: 15px;
+  letter-spacing: 1px;
+  opacity: .55;
+}
+
+.result {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 44px;
+  letter-spacing: 2px;
+}
+
+/* "E" error indicator, bottom-right of the glass */
+.flag {
+  position: absolute;
+  right: 12px;
+  bottom: 7px;
+  font-family: "Consolas", "Menlo", "Courier New", monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: #3dff7a;
+  text-shadow: 0 0 6px rgba(60, 255, 120, .9);
+  opacity: 0;
+  z-index: 1;
+}
+
+.flag.on {
+  opacity: 1;
+}
+
+/* --------------------------------------------------------------------------
+   Brand plate
+   -------------------------------------------------------------------------- */
+.brand {
+  margin: 10px 2px 6px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: #35383b;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .55);
+  user-select: none;
+}
+
+/* --------------------------------------------------------------------------
+   Keys
+   -------------------------------------------------------------------------- */
+.top-keys {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  margin: 2px 4px 10px;
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 9px 8px;
+}
+
+.key {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 40px;
+  border: none;
+  border-radius: 999px;          /* pill / rounded key caps */
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform .04s ease, filter .08s ease, box-shadow .08s ease;
+}
+
+.key-sm {
+  width: 64px;
+  height: 30px;
+}
+
+/* Material look: soft top highlight, dark bottom rim, pressed = sunk */
+.key-gray {
+  background: linear-gradient(180deg, #c2c6ca 0%, #a7acb2 55%, #969ba1 100%);
+  color: #14161a;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, .65),
+    inset 0 -2px 3px rgba(0, 0, 0, .28),
+    0 3px 5px rgba(0, 0, 0, .38);
+}
+
+.key-black {
+  background: linear-gradient(180deg, #35373b 0%, #232528 55%, #17181a 100%);
+  color: #f2f3f4;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, .22),
+    inset 0 -2px 3px rgba(0, 0, 0, .6),
+    0 3px 5px rgba(0, 0, 0, .45);
+}
+
+.key-red {
+  background: linear-gradient(180deg, #e2695f 0%, #cf4a40 55%, #b83a31 100%);
+  color: #fff3f0;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, .45),
+    inset 0 -2px 3px rgba(0, 0, 0, .3),
+    0 3px 5px rgba(0, 0, 0, .4);
+}
+
+.key:hover {
+  filter: brightness(1.08);
+}
+
+.key:active,
+.key.pressed {
+  transform: translateY(2px);
+  filter: brightness(.88);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, .5),
+    0 1px 1px rgba(0, 0, 0, .25);
+}
+
+.key:focus-visible {
+  outline: 2px solid #ff4a3d;
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+@media (max-width: 380px) {
+  .calc {
+    padding: 10px 10px 14px;
+  }
+  .keypad {
+    gap: 7px 6px;
+  }
+  .key {
+    height: 34px;
+    font-size: 13px;
+  }
+  .display {
+    height: 62px;
+  }
+  .result {
+    font-size: 27px;
+    line-height: 36px;
+  }
+}
+
+@media (max-height: 560px) {
+  .calc {
+    transform: scale(.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .key {
+    transition: none;
+  }
+}

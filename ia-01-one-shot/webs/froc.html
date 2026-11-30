@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Froc! – Creua la carretera i el riu</title>
+  <link rel="stylesheet" href="froc.css">
+</head>
+<body>
+  <main class="marc">
+    <header class="hud">
+      <div class="hud__bloc">
+        <span class="hud__etiqueta">Punts</span>
+        <span id="punts" class="hud__valor">0</span>
+      </div>
+      <div class="hud__bloc">
+        <span class="hud__etiqueta">Vides</span>
+        <span id="vides" class="hud__valor">● ● ●</span>
+      </div>
+      <div class="hud__bloc">
+        <span class="hud__etiqueta">Temps</span>
+        <span id="temps" class="hud__valor">60</span>
+      </div>
+      <div class="hud__bloc">
+        <span class="hud__etiqueta">Forats</span>
+        <span id="forats" class="hud__valor">○○○○○</span>
+      </div>
+    </header>
+
+    <div class="tauler">
+      <canvas id="joc" width="480" height="512"></canvas>
+
+      <div id="capa-missatge" class="capa-missatge">
+        <h2 id="missatge-titol">FROC!</h2>
+        <p id="missatge-text">Prem <kbd>ENTER</kbd> per començar</p>
+        <button id="btn-inici" type="button">Comença</button>
+      </div>
+    </div>
+
+    <footer class="peu">
+      <p>Mou la granota amb les <strong>fletxes</strong> o <strong>WASD</strong>.
+      Esquiva els <strong>cotxes</strong> i els <strong>cocodrils</strong>!
+      Puja als <strong>troncs</strong> per travessar el riu.</p>
+    </footer>
+  </main>
+
+  <script src="froc.js"></script>
+</body>
+</html>

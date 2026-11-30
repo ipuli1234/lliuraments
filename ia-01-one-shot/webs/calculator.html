@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SANTRONIC 90S — Retro Calculator</title>
+<link rel="stylesheet" href="calculator.css">
+</head>
+<body>
+
+<div class="calc" role="application" aria-label="Retro calculator">
+
+  <!-- Dark bezel around the display, like the original -->
+  <div class="bezel">
+    <div class="display" aria-hidden="false">
+      <span class="flag flag-e" id="errorFlag">E</span>
+      <div class="expr" id="expr" aria-live="off"></div>
+      <div class="result" id="result" aria-live="polite">0</div>
+    </div>
+  </div>
+
+  <div class="brand">
+    <span class="brand-name">SANTRONIC&nbsp;90S</span>
+  </div>
+
+  <!-- CE / C row -->
+  <div class="top-keys">
+    <button type="button" class="key key-red key-sm" data-action="ce" title="Clear entry (Esc)">CE</button>
+    <button type="button" class="key key-red key-sm" data-action="clear" title="Clear all (C)">C</button>
+  </div>
+
+  <div class="keypad">
+    <button type="button" class="key key-black" data-action="percent" title="Percent">%</button>
+    <button type="button" class="key key-gray" data-digit="7">7</button>
+    <button type="button" class="key key-gray" data-digit="8">8</button>
+    <button type="button" class="key key-gray" data-digit="9">9</button>
+    <button type="button" class="key key-black" data-op="/" title="Divide">&divide;</button>
+
+    <button type="button" class="key key-black" data-action="sqrt" title="Square root">&radic;x</button>
+    <button type="button" class="key key-gray" data-digit="4">4</button>
+    <button type="button" class="key key-gray" data-digit="5">5</button>
+    <button type="button" class="key key-gray" data-digit="6">6</button>
+    <button type="button" class="key key-black" data-op="*" title="Multiply">&times;</button>
+
+    <button type="button" class="key key-black" data-action="pi" title="Pi">&#960;</button>
+    <button type="button" class="key key-gray" data-digit="1">1</button>
+    <button type="button" class="key key-gray" data-digit="2">2</button>
+    <button type="button" class="key key-gray" data-digit="3">3</button>
+    <button type="button" class="key key-black" data-op="+" title="Plus">+</button>
+
+    <button type="button" class="key key-black" data-action="sign" title="Toggle sign">&plus;/&minus;</button>
+    <button type="button" class="key key-gray" data-digit="0">0</button>
+    <button type="button" class="key key-gray" data-digit="." title="Decimal point">.</button>
+    <button type="button" class="key key-black" data-op="-" title="Minus">&minus;</button>
+    <button type="button" class="key key-black" data-action="equals" title="Equals">=</button>
+  </div>
+
+</div>
+
+<script src="calculator.js"></script>
+</body>
+</html>
