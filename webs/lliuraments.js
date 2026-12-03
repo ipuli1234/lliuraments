@@ -7,9 +7,11 @@
 // local time zone. Accepts a "YYYY-MM-DD" string, a full "YYYY-MM-DDTHH:MM:SS"
 // / ISO timestamp string, or a Date.
 function toUtcDay(value) {
-  // TEMPORARY LOCAL-DAY BREAK (to be reverted): compare LOCAL calendar days.
-  const d = value instanceof Date ? value : new Date(value);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  if (value instanceof Date) return Math.floor(value.getTime() / 86_400_000);
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+  if (match) return Number(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  const parsed = new Date(value);
+  return Math.floor(parsed.getTime() / 86_400_000);
 }
 
 // The delivery for a student + practice pair, or undefined.
