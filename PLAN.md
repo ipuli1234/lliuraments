@@ -2,28 +2,28 @@
 
 ## Objective
 
-A single-user web app, with no login, that lets a teacher track homework delivery for a class. The main screen is a grid: one row per student, one column per practice. Each cell shows whether the student has delivered the practice **on time**, **late** or has it **pending**. The teacher can mark a delivery by picking a date (once marked, the cell is locked; unlocking requires a confirmation button), and can add, rename and delete students and practices. The grid also shows per-student totals (delivered / late / pending) and per-practice stats (delivery percentage and days remaining until the deadline). It must look like a finished product: clean design, mobile-friendly, accessible.
+A single-user web app, with no login, that lets a teacher track homework delivery for a class. The main screen is a grid: one row per student, one column per practice. Each cell shows whether the student has delivered the practice **on time**, **late** or has it **pending**. The teacher can mark a delivery by picking a date; once marked, the cell is locked, and unlocking it requires a confirmation button. The teacher can also add, rename and delete students and practices. Each row shows the student's totals (delivered / late / pending); each column shows the delivery percentage and the days remaining until the deadline. It must look like a finished product: clean design, mobile-friendly, accessible.
 
-**Stack:** HTML + CSS + vanilla JavaScript, zero dependencies, no build step. A small Node server (`server.js`, using only `node:http` and `node:fs`) serves the static site and a JSON API under `/api`, and persists data to `data/lliuraments.json`. Started with `npm start` at http://localhost:3000.
+**Stack:** HTML + CSS + vanilla JavaScript, zero dependencies, no build step. A small Node server (`server.js`, at the repo root, using only `node:http` and `node:fs`) serves the static site and a JSON API under `/api`, and persists data to `data/lliuraments.json`. Started with `npm start` at http://localhost:3000.
 
 ## Folder structure
 
 ```
-server.js                  # HTTP server: static files + /api routes (node:http, node:fs only)
+server.js                  # HTTP server: static files + /api routes (Node built-in modules only: node:http, node:fs, node:path…)
 package.json               # scripts: "start" (node server.js), "test" (node --test)
 data/
   lliuraments.json         # the data file (seeded with example students/practices)
 webs/
   index.html               # the single page
   styles.css               # the whole design
-  app.js                   # page glue: fetch calls, DOM rendering, event handlers
-  domain.js                # pure browser logic (status derivation, stats), shared with tests
-test/
-  domain.test.js           # unit tests for pure logic
-  api.test.js              # HTTP tests against the API with a temp data file
+  main.js                  # DOM code: fetch calls, rendering, event handlers
+  lliuraments.js           # pure app logic (status derivation, stats), shared with tests
+tests/
+  lliuraments.test.mjs     # unit tests for the pure logic
+  api.test.mjs             # HTTP tests against the API with a temp data file
 ```
 
-`domain.js` (status derivation, percentages, days remaining) and the server's data layer are dependency-free ES modules importable from both the browser and `node:test`, so the logic is testable without a browser or a running server.
+`webs/lliuraments.js` and the server's data layer are dependency-free ES modules importable from both the browser and `node:test`, so the logic is testable without a browser or a running server — that's the "logic separated from page and server" requirement. Nothing from `webs/` is ever placed at the repository root.
 
 ## Data model
 
@@ -46,7 +46,7 @@ test/
 
 | Method & path | Effect |
 |---|---|
-| `GET /api/state` | the whole `{ practices, students, deliveries }` object |
+| `GET /api/data` | the whole `{ practices, students, deliveries }` object |
 | `POST /api/students` `{ name, group }` | create student (auto id) |
 | `PUT /api/students/:id` `{ name, group }` | rename / change group |
 | `DELETE /api/students/:id` | delete student + their deliveries |
@@ -56,16 +56,16 @@ test/
 | `POST /api/deliveries` `{ studentId, practiceId, date }` | mark a delivery |
 | `DELETE /api/deliveries/:studentId/:practiceId` | undo a delivery |
 
-Errors: `404` for unknown ids, `409` when marking an already-marked cell, `400` for malformed bodies (missing/invalid date, empty name/title). Every successful mutation rewrites the whole file atomically (write to temp file, then rename) and returns the fresh state, so the client can simply re-render.
+Errors: `404` for unknown ids, `409` when marking an already-marked cell (this enforces the "locked once marked" rule at the API level, not just in the UI), `400` for malformed bodies (missing/invalid date, empty name/title). Every successful mutation rewrites the whole file atomically (write to temp file, then rename) and returns the fresh state, so the client can simply re-render.
 
 ## Testing strategy
 
 **Automated (with `node --test`, nothing installed):**
-- `test/domain.test.js`: on-time/late/pending derivation, including the boundary "delivered on the due date = on time"; per-student totals; per-practice delivery percentage; days-remaining calculation (past deadline → 0 or negative).
-- `test/api.test.js`: the server is started programmatically against a **temporary copy** of the data file (never the real `data/lliuraments.json`), and each endpoint is tested over real HTTP: state retrieval, student/practice/delivery creation with auto-incremented ids, cascade delete of deliveries, 404/409/400 error cases, and that mutations are persisted to disk.
+- `tests/lliuraments.test.mjs`: on-time/late/pending derivation, including the boundary "delivered on the due date = on time"; per-student totals; per-practice delivery percentage; days-remaining calculation (past deadline → 0 or negative).
+- `tests/api.test.mjs`: the server is started programmatically (`createServer` on port 0) against a **temporary copy** of the data file (never the real `data/lliuraments.json`), and each endpoint is tested over real HTTP: state retrieval, student/practice/delivery creation with auto-incremented ids, cascade delete of deliveries, 404/409/400 error cases, and that mutations are persisted to disk.
 
 **Checked by hand (not automated):**
-- Visual design, typography and colour coding of statuses (colour is never the only cue — an icon/letter accompanies it).
+- Visual design, typography and colour coding of statuses (colour is never the only cue — an icon/letter accompanies it, for colour-blind users).
 - Mobile layout (horizontal scroll of the grid, readable on a phone).
 - Keyboard navigation and screen-reader labels (table headers, dialog for undo confirmation).
 - The date-picker UX on a cell and the undo-confirmation dialog in a real browser.
@@ -78,3 +78,9 @@ Errors: `404` for unknown ids, `409` when marking an already-marked cell, `400` 
 4. **Manage students:** the teacher adds a new student (name and group) and sees a new row, and can rename or delete a student (deletion asks for confirmation and also removes their deliveries).
 5. **Manage practices:** the teacher adds a new practice (title and deadline) and sees a new column, and can edit or delete a practice (deletion asks for confirmation and also removes its deliveries).
 6. **Stats and polish:** the teacher sees, on each row, the student's delivered/late/pending totals, and on each column, the delivery percentage and days remaining until the deadline, in a final design that is clean, mobile-friendly and accessible.
+
+## Tasks
+
+1:[done] — T01 · Read-only grid — `tasks/T01-read-only-grid.md`
+2:[ready] — T02 · Mark a delivery — `tasks/T02-mark-a-delivery.md` (depends on T01)
+3:[ready] — T03 · Undo a delivery — `tasks/T03-undo-a-delivery.md` (depends on T02)

@@ -1,0 +1,261 @@
+/* Design tokens: colours, spacing and radii defined once and reused. */
+:root {
+  --color-bg: #eef1f5;
+  --color-surface: #ffffff;
+  --color-border: #d9dee5;
+  --color-ink: #1f2933;
+  --color-muted: #5b6675;
+  --color-accent: #1f4e79;
+
+  --badge-ontime-bg: #e7f6ec;
+  --badge-ontime-ink: #14532d;
+  --badge-late-bg: #fdf3e2;
+  --badge-late-ink: #92400e;
+  --badge-pending-bg: #eef1f4;
+  --badge-pending-ink: #374151;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  padding: var(--space-5) var(--space-4);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.45;
+}
+
+main,
+.app-header,
+.app-footer {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+/* Every block is a card on the light-gray page background. */
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.app-header {
+  margin-bottom: var(--space-5);
+}
+
+.app-header h1 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+
+.app-header__subtitle {
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+}
+
+.section-title {
+  font-size: 1.125rem;
+  margin: 0 0 var(--space-4);
+}
+
+.app-footer {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.grid__status {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+/* The grid is the centrepiece: dense and compact from 700px up. */
+.grid-scroll {
+  overflow-x: auto;
+}
+
+.grid {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9375rem;
+}
+
+.grid th,
+.grid td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.grid thead th {
+  background: #f4f6f9;
+  font-weight: 600;
+}
+
+/* A practice column is narrow and its title may wrap onto two lines. */
+.practice-col {
+  max-width: 200px;
+  white-space: normal;
+}
+
+.practice-col__title {
+  display: block;
+}
+
+.practice-col__due {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+/* The student-name column and the first (sticky) column. */
+.student-col {
+  max-width: 280px;
+  position: sticky;
+  left: 0;
+  background: var(--color-surface);
+  z-index: 1;
+}
+
+.student-col__name {
+  display: block;
+  font-weight: 600;
+}
+
+.student-col__group {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+/* Status badges: the text always sits beside a soft background colour. */
+.badge {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.badge--on-time {
+  background: var(--badge-ontime-bg);
+  color: var(--badge-ontime-ink);
+}
+
+.badge--late {
+  background: var(--badge-late-bg);
+  color: var(--badge-late-ink);
+}
+
+.badge--pending {
+  background: var(--badge-pending-bg);
+  color: var(--badge-pending-ink);
+}
+
+/* Mobile (below 700px): the grid becomes one card per student, CSS only. */
+@media (max-width: 699px) {
+  .card {
+    padding: var(--space-4);
+  }
+
+  .grid-scroll {
+    overflow-x: visible;
+  }
+
+  .grid,
+  .grid tbody,
+  .grid tr,
+  .grid th,
+  .grid td {
+    display: block;
+  }
+
+  /* The header row stays visible: practice headers stack above the cards. */
+  .grid thead {
+    display: block;
+    margin-bottom: var(--space-3);
+  }
+
+  .grid thead tr {
+    display: block;
+  }
+
+  .grid thead .corner {
+    display: none;
+  }
+
+  .grid thead .practice-col {
+    display: block;
+    max-width: none;
+    border-bottom: none;
+    padding: var(--space-1) 0;
+  }
+
+  /* Each student row is a card. */
+  .grid tbody tr {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  /* The name cell takes the full width at the top of the card. */
+  .grid .student-col {
+    position: static;
+    max-width: none;
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+
+  /* Each data cell is one line: column title on the left, value on the right. */
+  .grid td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    border-bottom: none;
+    padding: var(--space-1) 0;
+  }
+
+  .grid td::before {
+    content: attr(data-label);
+    flex: 0 0 50%;
+    min-width: 50%;
+    color: var(--color-muted);
+    white-space: normal;
+    word-break: normal;
+  }
+
+  .grid td .badge {
+    margin-left: auto;
+  }
+}
