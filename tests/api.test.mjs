@@ -85,7 +85,9 @@ test('an unknown /api route answers 404 with a JSON error body', async () => {
 test('the bare /api prefix and non-GET /api methods also answer 404 and change no file', async () => {
   const before = await readFile(tempDataFile, 'utf8');
 
-  for (const [method, path] of [['GET', '/api'], ['POST', '/api/data'], ['POST', '/api/deliveries']]) {
+  // POST /api/deliveries is now a real write route (checked in its own tests
+  // below), so only genuinely unknown method + path pairs are listed here.
+  for (const [method, path] of [['GET', '/api'], ['POST', '/api/data'], ['GET', '/api/deliveries']]) {
     const response = await fetch(`${baseUrl}${path}`, { method, cache: 'no-store' });
     assert.equal(response.status, 404, `${method} ${path} should be 404`);
     assert.match(response.headers.get('content-type'), /application\/json/);
@@ -94,7 +96,89 @@ test('the bare /api prefix and non-GET /api methods also answer 404 and change n
     assert.ok(body.error.length > 0);
   }
 
-  // There are no write routes: the data file is byte-for-byte unchanged.
+  // There are no write routes for these paths: the data file is byte-for-byte
+  // unchanged.
   const after = await readFile(tempDataFile, 'utf8');
   assert.equal(after, before);
+});
+
+// --- POST /api/deliveries ---------------------------------------------------
+
+function postDelivery(body) {
+  return fetch(`${baseUrl}/api/deliveries`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    cache: 'no-store',
+    body: JSON.stringify(body),
+  });
+}
+
+function hasDelivery(deliveries, studentId, practiceId, date) {
+  return (
+    Array.isArray(deliveries) &&
+    deliveries.some(
+      (delivery) =>
+        delivery.studentId === studentId &&
+        delivery.practiceId === practiceId &&
+        delivery.date === date,
+    )
+  );
+}
+
+test('POST /api/deliveries answers 200 with the full updated object and persists it', async () => {
+  // (2, 2) is empty in the fixture, so this is a fresh marking.
+  const response = await postDelivery({ studentId: 2, practiceId: 2, date: '2026-11-20' });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /application\/json/);
+
+  const body = await response.json();
+  assert.ok(Array.isArray(body.practices));
+  assert.ok(Array.isArray(body.students));
+  assert.ok(hasDelivery(body.deliveries, 2, 2, '2026-11-20'), 'the response carries the new delivery');
+
+  // The same delivery is now on disk in the temporary data file.
+  const persisted = JSON.parse(await readFile(tempDataFile, 'utf8'));
+  assert.ok(
+    hasDelivery(persisted.deliveries, 2, 2, '2026-11-20'),
+    'the delivery was persisted to the file',
+  );
+});
+
+test('POST /api/deliveries answers 400 for a malformed body and writes nothing', async () => {
+  const before = await readFile(tempDataFile, 'utf8');
+
+  const malformed = [
+    { studentId: 1, practiceId: 1 }, // missing date
+    { studentId: 1, practiceId: 1, date: '2026-13-45' }, // invalid date
+    { practiceId: 1, date: '2026-11-20' }, // missing studentId
+    { studentId: 1, date: '2026-11-20' }, // missing practiceId
+  ];
+  for (const body of malformed) {
+    const response = await postDelivery(body);
+    assert.equal(response.status, 400, `400 expected for ${JSON.stringify(body)}`);
+    const error = await response.json();
+    assert.equal(typeof error.error, 'string');
+    assert.ok(error.error.length > 0);
+  }
+
+  assert.equal(await readFile(tempDataFile, 'utf8'), before, 'a malformed body writes nothing');
+});
+
+test('POST /api/deliveries answers 404 for an unknown id and 409 for a marked cell, writing nothing', async () => {
+  const before = await readFile(tempDataFile, 'utf8');
+
+  const rejected = [
+    [{ studentId: 99, practiceId: 1, date: '2026-11-20' }, 404], // unknown student
+    [{ studentId: 1, practiceId: 99, date: '2026-11-20' }, 404], // unknown practice
+    [{ studentId: 1, practiceId: 1, date: '2026-10-14' }, 409], // already marked
+  ];
+  for (const [body, status] of rejected) {
+    const response = await postDelivery(body);
+    assert.equal(response.status, status, `HTTP ${status} expected for ${JSON.stringify(body)}`);
+    const error = await response.json();
+    assert.equal(typeof error.error, 'string');
+    assert.ok(error.error.length > 0);
+  }
+
+  assert.equal(await readFile(tempDataFile, 'utf8'), before, 'a rejected request writes nothing');
 });

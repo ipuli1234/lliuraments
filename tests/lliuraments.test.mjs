@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cellStatus, renderCellText } from '../webs/lliuraments.js';
+import { cellStatus, markDelivery, renderCellText } from '../webs/lliuraments.js';
 
 // A data object shaped like GET /api/data: practices carry the dueDate that
 // cellStatus compares each delivery date against.
@@ -66,4 +66,57 @@ test('renderCellText maps each status to its Catalan label', () => {
   assert.equal(renderCellText('on-time'), 'Lliurat');
   assert.equal(renderCellText('late'), 'Tard');
   assert.equal(renderCellText('pending'), 'Pendent');
+});
+
+// --- markDelivery -----------------------------------------------------------
+
+// The message of the Error `fn` throws, or undefined when it does not throw.
+// Comparing this with assert.equal makes a wrong or missing throw fail clearly.
+function thrownMessage(fn) {
+  try {
+    fn();
+    return undefined;
+  } catch (error) {
+    return error.message;
+  }
+}
+
+test('markDelivery adds a delivery and derives the right status', () => {
+  // Practice 3 is due 2026-12-12: a delivery on the 1st is on-time, on the
+  // 20th is late.
+  assert.equal(cellStatus(markDelivery(data, 1, 3, '2026-12-01'), 1, 3), 'on-time');
+  assert.equal(cellStatus(markDelivery(data, 1, 3, '2026-12-20'), 1, 3), 'late');
+});
+
+test('markDelivery returns a new object and never modifies its input', () => {
+  const before = structuredClone(data);
+  const result = markDelivery(data, 1, 3, '2026-12-01');
+
+  // The input object is untouched: same deliveries, same content.
+  assert.equal(data.deliveries.length, 3);
+  assert.deepEqual(data, before);
+
+  // The result is a fresh object with the delivery added.
+  assert.notEqual(result, data);
+  assert.equal(result.deliveries.length, 4);
+  assert.deepEqual(result.deliveries.at(-1), { studentId: 1, practiceId: 3, date: '2026-12-01' });
+});
+
+test('markDelivery throws Error("404") for an unknown studentId or practiceId', () => {
+  assert.equal(thrownMessage(() => markDelivery(data, 99, 1, '2026-12-01')), '404');
+  assert.equal(thrownMessage(() => markDelivery(data, 1, 99, '2026-12-01')), '404');
+});
+
+test('markDelivery throws Error("409") when the cell already has a delivery', () => {
+  assert.equal(thrownMessage(() => markDelivery(data, 1, 1, '2026-10-14')), '409');
+});
+
+test('markDelivery throws Error("400") for a missing or invalid date', () => {
+  for (const date of ['', '2026-13-45', '2026-02-30', '15/10/2026', undefined]) {
+    assert.equal(
+      thrownMessage(() => markDelivery(data, 1, 3, date)),
+      '400',
+      `expected Error("400") for date ${JSON.stringify(date)}`,
+    );
+  }
 });

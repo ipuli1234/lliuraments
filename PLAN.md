@@ -82,5 +82,5 @@ Errors: `404` for unknown ids, `409` when marking an already-marked cell (this e
 ## Tasks
 
 1:[done] — T01 · Read-only grid — `tasks/T01-read-only-grid.md`
-2:[ready] — T02 · Mark a delivery — `tasks/T02-mark-a-delivery.md` (depends on T01)
+2:[in review] — T02 · Mark a delivery — `tasks/T02-mark-a-delivery.md` (depends on T01)
 3:[ready] — T03 · Undo a delivery — `tasks/T03-undo-a-delivery.md` (depends on T02)

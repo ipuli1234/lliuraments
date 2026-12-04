@@ -1,10 +1,17 @@
-// Page code for the Lliuraments grid. Fetches data from the API and renders
-// the read-only grid. All dynamic text is inserted with textContent (never
-// innerHTML) so data can never inject markup.
+// Page code for the Lliuraments grid. Fetches data from the API and renders the
+// grid. An empty cell offers a date picker and a "Desa" button that saves the
+// delivery through POST /api/deliveries and redraws the grid from the response
+// (no reload); a marked cell is locked and only shows its status and date. All
+// dynamic text is inserted with textContent (never innerHTML) so data can never
+// inject markup.
 
 import { cellStatus, renderCellText } from './lliuraments.js';
 
 const gridSection = document.getElementById('grid');
+
+// The data currently shown, so a failed save can redraw the same grid (with an
+// error message) instead of blanking the page.
+let currentData = null;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -24,6 +31,56 @@ const STATUS_CLASS = {
   late: 'badge badge--late',
   pending: 'badge badge--pending',
 };
+
+// An empty cell: a labelled date picker and a "Desa" button, wrapped in a form
+// so the whole cell submits as one action. The student and practice ids ride on
+// the form so the submit handler knows which cell was saved.
+function buildEmptyCell(student, practice) {
+  const cell = document.createElement('td');
+  cell.dataset.label = practice.title;
+
+  const form = document.createElement('form');
+  form.className = 'cell__form';
+  form.dataset.studentId = String(student.id);
+  form.dataset.practiceId = String(practice.id);
+
+  const label = el('label', 'visually-hidden', 'Data de lliurament');
+  const inputId = `date-${student.id}-${practice.id}`;
+  label.htmlFor = inputId;
+
+  const input = document.createElement('input');
+  input.type = 'date';
+  input.name = 'date';
+  input.id = inputId;
+  input.required = true;
+
+  const button = el('button', 'cell__save', 'Desa');
+  button.type = 'submit';
+
+  form.append(label, input, button);
+  cell.append(form);
+  return cell;
+}
+
+// A marked cell: only the status text and the date, with no control to change
+// them (undoing a delivery is out of scope here).
+function buildMarkedCell(data, student, practice) {
+  const cell = document.createElement('td');
+  cell.dataset.label = practice.title;
+
+  const status = cellStatus(data, student.id, practice.id);
+  const content = el('div', 'cell__content');
+  content.append(el('span', STATUS_CLASS[status] || 'badge', renderCellText(status)));
+
+  const delivery = (data.deliveries || []).find(
+    (entry) => entry.studentId === student.id && entry.practiceId === practice.id,
+  );
+  const date = delivery ? formatDate(delivery.date) : '';
+  if (date) content.append(el('span', 'cell__date', date));
+
+  cell.append(content);
+  return cell;
+}
 
 // Build the whole grid table from the data object returned by the API.
 function buildGrid(data) {
@@ -67,13 +124,12 @@ function buildGrid(data) {
     row.append(nameCell);
 
     for (const practice of practices) {
-      // Pass the whole data object: cellStatus needs the practice dueDate to
-      // tell a late delivery from an on-time one.
-      const status = cellStatus(data, student.id, practice.id);
-      const cell = document.createElement('td');
-      cell.dataset.label = practice.title;
-      cell.append(el('span', STATUS_CLASS[status] || 'badge', renderCellText(status)));
-      row.append(cell);
+      const delivery = (data.deliveries || []).find(
+        (entry) => entry.studentId === student.id && entry.practiceId === practice.id,
+      );
+      // A cell with a delivery is locked (status + date only); an empty one
+      // offers the date picker and the Desa button.
+      row.append(delivery ? buildMarkedCell(data, student, practice) : buildEmptyCell(student, practice));
     }
     tbody.append(row);
   }
@@ -83,17 +139,40 @@ function buildGrid(data) {
   return scroll;
 }
 
-function showMessage(text) {
-  const message = el('p', 'grid__status');
+// A message line (loading, empty or error state). The error variant is styled so
+// a failure is not mistaken for a neutral message.
+function statusMessage(text, { error = false } = {}) {
+  const message = el('p', error ? 'grid__status grid__status--error' : 'grid__status');
   message.setAttribute('role', 'status');
   message.textContent = text;
-  gridSection.replaceChildren(message);
+  return message;
 }
 
-// Replace the grid with a plain message (loading, empty or error state).
+// Replace the grid area with a single message (loading, empty or error state).
+function showMessage(text, options) {
+  gridSection.replaceChildren(statusMessage(text, options));
+}
+
+// A message-only state that also marks the section as no longer busy.
 function showStatus(text) {
   gridSection.setAttribute('aria-busy', 'false');
   showMessage(text);
+}
+
+// Redraw the grid from a data object. When `error` is a non-empty string the
+// grid stays visible and the message sits above it, so a failed save never
+// blanks the page.
+function renderGrid(data, error) {
+  currentData = data;
+  const grid = buildGrid(data);
+  gridSection.setAttribute('aria-busy', 'false');
+  if (grid && error) {
+    gridSection.replaceChildren(statusMessage(error, { error: true }), grid);
+  } else if (grid) {
+    gridSection.replaceChildren(grid);
+  } else {
+    showStatus('No hi ha dades per mostrar');
+  }
 }
 
 async function loadGrid() {
@@ -117,13 +196,64 @@ async function loadGrid() {
     showStatus('No s\'han pogut carregar les dades');
     return;
   }
-  const grid = buildGrid(data);
-  if (grid) {
-    gridSection.setAttribute('aria-busy', 'false');
-    gridSection.replaceChildren(grid);
-  } else {
-    showStatus('No hi ha dades per mostrar');
-  }
+  renderGrid(data);
 }
+
+// Save one delivery, then redraw the grid from the server response (no reload).
+// On any failure the grid stays visible and the error message from the response
+// appears above it, or a generic one when the response carries none.
+async function handleSave(event) {
+  const form = event.target;
+  if (!form || !form.classList.contains('cell__form')) return;
+  event.preventDefault();
+
+  const studentId = Number(form.dataset.studentId);
+  const practiceId = Number(form.dataset.practiceId);
+  const date = form.querySelector('input[type="date"]').value;
+
+  const button = form.querySelector('button');
+  if (button) button.disabled = true;
+
+  let response;
+  try {
+    response = await fetch('/api/deliveries', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify({ studentId, practiceId, date }),
+    });
+  } catch {
+    renderGrid(currentData, 'No s\'ha pogut desar la entrega');
+    return;
+  }
+
+  if (!response.ok) {
+    let message = 'No s\'ha pogut desar la entrega';
+    try {
+      const body = await response.json();
+      if (body && typeof body.error === 'string' && body.error.length > 0) message = body.error;
+    } catch {
+      // No JSON body: keep the generic message.
+    }
+    renderGrid(currentData, message);
+    return;
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    renderGrid(currentData, 'No s\'ha pogut desar la entrega');
+    return;
+  }
+
+  renderGrid(data);
+}
+
+// One delegated listener: a form submit bubbles to the grid section, so a cell
+// redrawn by a previous save keeps working without rebinding anything.
+gridSection.addEventListener('submit', (event) => {
+  handleSave(event);
+});
 
 loadGrid();

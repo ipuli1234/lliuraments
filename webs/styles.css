@@ -179,6 +179,67 @@ main,
   color: var(--badge-pending-ink);
 }
 
+/* A cell's content (status + date, or the date picker + Desa) sits on one
+   line: the pieces sit side by side, never stacked. */
+.cell__content,
+.cell__form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The date a marked cell shows: small text beside the status badge. */
+.cell__date {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+/* The "Desa" button: a small text-only action, like the other row actions. */
+.cell__save {
+  border: none;
+  background: none;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.cell__save:hover {
+  background: #e8edf3;
+}
+
+.cell__save:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.cell__save:disabled {
+  color: var(--color-muted);
+  cursor: default;
+}
+
+/* An error message reads as a failure, not a neutral status. */
+.grid__status--error {
+  color: #b91c1c;
+}
+
+/* Screen-reader-only text: the date picker's label, hidden but still announced. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* Mobile (below 700px): the grid becomes one card per student, CSS only. */
 @media (max-width: 699px) {
   .card {
@@ -255,7 +316,9 @@ main,
     word-break: normal;
   }
 
-  .grid td .badge {
+  .grid td .badge,
+  .grid td .cell__content,
+  .grid td .cell__form {
     margin-left: auto;
   }
 }

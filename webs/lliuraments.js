@@ -63,3 +63,47 @@ export function renderCellText(status) {
   if (status === 'on-time') return 'Lliurat';
   return 'Pendent';
 }
+
+// True only for a real calendar day written exactly as "YYYY-MM-DD". Rejects a
+// wrong shape (e.g. "2026-13-45", "15/10/2026", "") and an impossible day such
+// as "2026-02-30", so a malformed date never reaches the grid or the data file.
+function isValidDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+// A NEW data object with a delivery added for the (studentId, practiceId) cell
+// on `date`. The input object is never modified: the result is a fresh object
+// with a fresh deliveries array. Throws an Error whose message is the HTTP
+// status the API should answer:
+//   "400" when `date` is missing or not a real YYYY-MM-DD calendar day
+//   "404" when studentId or practiceId is not present in the data
+//   "409" when that cell already has a delivery (a cell can only be marked once)
+// Shared by the browser page and server.js so both agree on what is valid.
+export function markDelivery(data, studentId, practiceId, date) {
+  if (!isValidDate(date)) throw new Error('400');
+
+  const students = (data && data.students) || [];
+  const practices = (data && data.practices) || [];
+  const deliveries = (data && data.deliveries) || [];
+
+  const student = students.find((entry) => entry.id === studentId);
+  const practice = practices.find((entry) => entry.id === practiceId);
+  if (!student || !practice) throw new Error('404');
+
+  const existing = deliveries.find(
+    (delivery) => delivery.studentId === studentId && delivery.practiceId === practiceId,
+  );
+  if (existing) throw new Error('409');
+
+  return {
+    ...data,
+    deliveries: [...deliveries, { studentId, practiceId, date }],
+  };
+}

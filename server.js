@@ -1,10 +1,13 @@
 // HTTP server for the "Lliuraments" app. Node built-in modules only.
-// Serves the static files from webs/ and a read-only JSON API under /api.
+// Serves the static files from webs/ and a JSON API under /api: a read-only
+// GET /api/data and a write POST /api/deliveries that persists a delivery.
 
 import { createServer as createHttpServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, normalize, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { cellStatus, markDelivery, renderCellText } from './webs/lliuraments.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = join(HERE, 'webs');
@@ -24,6 +27,39 @@ const MIME_TYPES = {
 function sendJson(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(body));
+}
+
+// Collect the whole request body as a string (empty when there is none).
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 1_048_576) {
+        reject(new Error('payload too large'));
+        req.destroy();
+      }
+    });
+    req.on('end', () => resolve(raw));
+    req.on('error', reject);
+  });
+}
+
+// Rewrite the whole data file atomically: write a uniquely named temp file in
+// the SAME directory as the data file (so the rename stays on one volume and
+// cannot fail with EXDEV), then rename it over the target. A concurrent
+// GET /api/data therefore sees either the old or the new file, never a partial
+// one. The temp file is removed if the rename fails partway through.
+async function writeDataFile(dataFile, data) {
+  const dir = dirname(dataFile);
+  const tempFile = join(dir, `.lliuraments.${process.pid}.${Date.now()}.tmp`);
+  try {
+    await writeFile(tempFile, JSON.stringify(data, null, 2), 'utf8');
+    await rename(tempFile, dataFile);
+  } catch (error) {
+    await rm(tempFile, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 // Serve a static file from webs/. Returns once the response is finished.
@@ -78,6 +114,71 @@ export function createRequestHandler(dataFile = DEFAULT_DATA_FILE) {
         return;
       }
       sendJson(res, 200, data);
+      return;
+    }
+
+    // Mark a delivery: persist it and answer with the full updated data object.
+    if (pathname === '/api/deliveries' && req.method === 'POST') {
+      let body;
+      try {
+        const raw = await readBody(req);
+        body = raw ? JSON.parse(raw) : null;
+      } catch {
+        sendJson(res, 400, { error: 'Sol·licitud no vàlida' });
+        return;
+      }
+
+      // A malformed body — a missing studentId or practiceId, or a missing or
+      // malformed date — is a 400 and never touches the data file.
+      const { studentId, practiceId, date } = body && typeof body === 'object' ? body : {};
+      if (
+        !body ||
+        typeof body !== 'object' ||
+        studentId === undefined ||
+        studentId === null ||
+        practiceId === undefined ||
+        practiceId === null ||
+        typeof date !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date)
+      ) {
+        sendJson(res, 400, { error: 'Sol·licitud no vàlida' });
+        return;
+      }
+
+      let data;
+      try {
+        data = JSON.parse(await readFile(dataFile, 'utf8'));
+      } catch {
+        sendJson(res, 500, { error: 'No s\'han pogut carregar les dades' });
+        return;
+      }
+
+      // Reuse the shared logic: it throws Error("404"/"409"/"400") for the
+      // cases the API must reject, and returns a NEW object when it is valid.
+      let updated;
+      try {
+        updated = markDelivery(data, studentId, practiceId, date);
+      } catch (error) {
+        const status = Number(error.message);
+        const code = status === 404 || status === 409 || status === 400 ? status : 400;
+        const message =
+          code === 404
+            ? 'Alumne o pràctica desconeguts'
+            : code === 409
+              ? 'Aquesta cel·la ja té una entrega'
+              : 'Data no vàlida';
+        sendJson(res, code, { error: message });
+        return;
+      }
+
+      try {
+        await writeDataFile(dataFile, updated);
+      } catch {
+        sendJson(res, 500, { error: 'No s\'ha pogut desar la entrega' });
+        return;
+      }
+
+      sendJson(res, 200, updated);
       return;
     }
 
