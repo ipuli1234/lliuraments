@@ -82,6 +82,21 @@ test('an unknown /api route answers 404 with a JSON error body', async () => {
   assert.ok(body.error.length > 0);
 });
 
+test('no statistics route was added: the figures come from GET /api/data only', async () => {
+  const before = await readFile(tempDataFile, 'utf8');
+
+  for (const path of ['/api/stats', '/api/practices/1/stats', '/api/students/1/totals']) {
+    const response = await fetch(`${baseUrl}${path}`, { cache: 'no-store' });
+    assert.equal(response.status, 404, `${path} should not exist`);
+    assert.match(response.headers.get('content-type'), /application\/json/);
+    const body = await response.json();
+    assert.equal(typeof body.error, 'string');
+    assert.ok(body.error.length > 0);
+  }
+
+  assert.equal(await readFile(tempDataFile, 'utf8'), before, 'an unknown route writes nothing');
+});
+
 test('the bare /api prefix and non-GET /api methods also answer 404 and change no file', async () => {
   const before = await readFile(tempDataFile, 'utf8');
 

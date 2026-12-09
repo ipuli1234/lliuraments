@@ -13,7 +13,7 @@
 // dynamic text is inserted with textContent (never innerHTML) so data can never
 // inject markup.
 
-import { cellStatus, renderCellText } from './lliuraments.js';
+import { cellStatus, practiceStats, renderCellText, studentTotals } from './lliuraments.js';
 
 const gridSection = document.getElementById('grid');
 
@@ -60,6 +60,12 @@ function el(tag, className, text) {
 function formatDate(iso) {
   if (typeof iso !== 'string' || iso.length < 10) return '';
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+}
+
+// Today's UTC calendar day as "YYYY-MM-DD", the day practiceStats counts the
+// days remaining from. Read in UTC so the count never depends on the local zone.
+function todayIso() {
+  return new Date().toISOString().slice(0, 10);
 }
 
 const STATUS_CLASS = {
@@ -126,6 +132,25 @@ function buildMarkedCell(data, student, practice) {
   content.append(undo);
 
   cell.append(content);
+  return cell;
+}
+
+// The last cell of a student row: the student's delivered / late / pending
+// totals across every practice, as the same colour-coded badges as the cells,
+// always carrying their number so colour is never the only cue.
+function buildTotalsCell(data, student) {
+  const cell = document.createElement('td');
+  cell.className = 'total-col';
+  cell.dataset.label = 'Total';
+
+  const totals = studentTotals(data, student.id);
+  const list = el('div', 'total-col__list');
+  list.append(
+    el('span', 'badge badge--on-time', `${renderCellText('on-time')}: ${totals.delivered}`),
+    el('span', 'badge badge--late', `${renderCellText('late')}: ${totals.late}`),
+    el('span', 'badge badge--pending', `${renderCellText('pending')}: ${totals.pending}`),
+  );
+  cell.append(list);
   return cell;
 }
 
@@ -257,10 +282,11 @@ function buildPracticeEditForm(practice) {
   return form;
 }
 
-// The header cell of a practice column: the title, and below it the deadline
-// and the practice's actions ("Edita" and "Esborra"); while that practice is
-// being edited it shows the inline edit form instead.
-function buildPracticeHeader(practice) {
+// The header cell of a practice column: the title, then the deadline, then the
+// column's figures (the share of students that delivered and the days left, or
+// "Terminada"), and last the practice's actions ("Edita" and "Esborra"); while
+// that practice is being edited it shows the inline edit form instead.
+function buildPracticeHeader(data, practice) {
   const th = document.createElement('th');
   th.scope = 'col';
   th.className = 'practice-col';
@@ -272,18 +298,31 @@ function buildPracticeHeader(practice) {
 
   th.append(el('span', 'practice-col__title', practice.title));
 
-  const meta = el('div', 'practice-col__meta');
   const due = formatDate(practice.dueDate);
-  if (due) meta.append(el('span', 'practice-col__due', `Lliurament: ${due}`));
-  meta.append(practiceButton('Edita', { action: 'edit-practice', practiceId: practice.id }));
-  meta.append(
+  if (due) th.append(el('span', 'practice-col__due', `Lliurament: ${due}`));
+
+  const { percentage, daysRemaining } = practiceStats(data, practice.id, todayIso());
+  const stats = el('div', 'practice-col__stats');
+  stats.append(el('span', 'practice-col__percent', `Lliurades: ${percentage}%`));
+  stats.append(
+    el(
+      'span',
+      daysRemaining > 0 ? 'practice-col__days' : 'practice-col__days practice-col__days--done',
+      daysRemaining > 0 ? `Queden ${daysRemaining} dies` : 'Terminada',
+    ),
+  );
+  th.append(stats);
+
+  const actions = el('div', 'practice-col__actions');
+  actions.append(practiceButton('Edita', { action: 'edit-practice', practiceId: practice.id }));
+  actions.append(
     practiceButton('Esborra', {
       action: 'delete-practice',
       practiceId: practice.id,
       danger: true,
     }),
   );
-  th.append(meta);
+  th.append(actions);
   return th;
 }
 
@@ -305,8 +344,14 @@ function buildGrid(data) {
   corner.textContent = 'Alumne';
   headRow.append(corner);
   for (const practice of practices) {
-    headRow.append(buildPracticeHeader(practice));
+    headRow.append(buildPracticeHeader(data, practice));
   }
+  // The summary column, always last: the header text is exactly "Total".
+  const totalHead = document.createElement('th');
+  totalHead.scope = 'col';
+  totalHead.className = 'total-col';
+  totalHead.textContent = 'Total';
+  headRow.append(totalHead);
   const thead = document.createElement('thead');
   thead.append(headRow);
   table.append(thead);
@@ -326,6 +371,7 @@ function buildGrid(data) {
       // offers the date picker and the Desa button.
       row.append(delivery ? buildMarkedCell(data, student, practice) : buildEmptyCell(student, practice));
     }
+    row.append(buildTotalsCell(data, student));
     tbody.append(row);
   }
   table.append(tbody);

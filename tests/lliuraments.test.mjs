@@ -8,9 +8,11 @@ import {
   deletePractice,
   deleteStudent,
   markDelivery,
+  practiceStats,
   renamePractice,
   renameStudent,
   renderCellText,
+  studentTotals,
   undoDelivery,
 } from '../webs/lliuraments.js';
 
@@ -471,4 +473,87 @@ test('deletePractice returns a new object and never modifies its input', () => {
   assert.notEqual(result, practiceData);
   assert.notEqual(result.practices, practiceData.practices);
   assert.notEqual(result.deliveries, practiceData.deliveries);
+});
+
+// --- studentTotals ----------------------------------------------------------
+
+test('studentTotals counts on-time as delivered, late as late and the rest as pending', () => {
+  // Student 1 delivers practice 1 on time, practice 2 late and practice 4 on
+  // time, and leaves practice 3 empty.
+  assert.deepEqual(studentTotals(data, 1), { delivered: 2, late: 1, pending: 1 });
+});
+
+test('studentTotals of a student with no deliveries is all pending', () => {
+  // Student 2 has no deliveries at all, so every practice is pending.
+  const totals = studentTotals(data, 2);
+  assert.deepEqual(totals, {
+    delivered: 0,
+    late: 0,
+    pending: data.practices.length,
+  });
+});
+
+test('studentTotals never modifies its input', () => {
+  const before = structuredClone(data);
+  studentTotals(data, 1);
+  studentTotals(data, 99);
+  assert.deepEqual(data, before);
+});
+
+test('studentTotals of an unknown student counts every practice as pending', () => {
+  assert.deepEqual(studentTotals(data, 99), {
+    delivered: 0,
+    late: 0,
+    pending: data.practices.length,
+  });
+});
+
+// --- practiceStats ----------------------------------------------------------
+
+test('practiceStats percentage is the whole-number share of students with a delivery', () => {
+  // classData: three students. Practice 1 is delivered by two of them (67%),
+  // practice 2 by one (33%) and practice 3 by none.
+  assert.equal(practiceStats(classData, 1, '2026-10-10').percentage, 67);
+  assert.equal(practiceStats(classData, 2, '2026-10-10').percentage, 33);
+  assert.equal(practiceStats(classData, 3, '2026-10-10').percentage, 0);
+});
+
+test('practiceStats percentage is 0 when there are no students', () => {
+  const empty = { practices: data.practices, students: [], deliveries: [] };
+  assert.equal(practiceStats(empty, 1, '2026-10-10').percentage, 0);
+});
+
+test('practiceStats counts the UTC calendar days from today to the dueDate', () => {
+  // Practice 1 is due 2026-10-15.
+  assert.equal(practiceStats(data, 1, '2026-10-10').daysRemaining, 5);
+  assert.equal(practiceStats(data, 1, '2026-09-15').daysRemaining, 30);
+});
+
+test('practiceStats clamps the days remaining at 0 once the deadline has passed', () => {
+  // On the deadline day there are no days left; afterwards it stays at 0.
+  assert.equal(practiceStats(data, 1, '2026-10-15').daysRemaining, 0);
+  assert.equal(practiceStats(data, 1, '2026-10-20').daysRemaining, 0);
+});
+
+test('practiceStats counts days as UTC calendar days, not local ones', () => {
+  // These two timestamps are 25 hours apart but on consecutive UTC days
+  // (the 15th and the 16th); a local-time difference would answer 1 only in
+  // some time zones. The UTC day count is always 1.
+  const utcData = {
+    practices: [{ id: 1, title: 'P1', dueDate: '2026-10-16T01:00:00Z' }],
+    students: [{ id: 1, name: 'A', group: 'G' }],
+    deliveries: [],
+  };
+  assert.equal(practiceStats(utcData, 1, '2026-10-15T23:00:00Z').daysRemaining, 1);
+});
+
+test('practiceStats never modifies its input', () => {
+  const before = structuredClone(classData);
+  practiceStats(classData, 1, '2026-10-10');
+  practiceStats(classData, 99, '2026-10-10');
+  assert.deepEqual(classData, before);
+});
+
+test('practiceStats of an unknown practice answers zeros without throwing', () => {
+  assert.deepEqual(practiceStats(data, 99, '2026-10-10'), { percentage: 0, daysRemaining: 0 });
 });

@@ -86,4 +86,4 @@ Errors: `404` for unknown ids, `409` when marking an already-marked cell (this e
 3:[done] — T03 · Undo a delivery — `tasks/T03-undo-a-delivery.md` (depends on T02)
 4:[done] — T04 · Manage students — `tasks/T04-manage-students.md` (depends on T01)
 5:[done] — T05 · Manage practices — `tasks/T05-manage-practices.md` (depends on T01)
-6:[ready] — T06 · Stats and polish — `tasks/T06-stats-and-polish.md` (depends on T03, T04, T05)
+6:[done] — T06 · Stats and polish — `tasks/T06-stats-and-polish.md` (depends on T03, T04, T05)

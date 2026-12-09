@@ -2,6 +2,8 @@
 :root {
   --color-bg: #eef1f5;
   --color-surface: #ffffff;
+  --color-surface-alt: #f4f6f9;
+  --color-surface-hover: #e8edf3;
   --color-border: #d9dee5;
   --color-ink: #1f2933;
   --color-muted: #5b6675;
@@ -11,6 +13,8 @@
   --color-danger: #b91c1c;
   --color-danger-dark: #991b1b;
   --color-danger-soft: #fbeaea;
+  --color-danger-ink: #ffffff;
+  --color-overlay: rgba(15, 23, 42, 0.45);
 
   --badge-ontime-bg: #e7f6ec;
   --badge-ontime-ink: #14532d;
@@ -28,6 +32,7 @@
 
   --radius: 10px;
   --radius-sm: 6px;
+  --shadow-dialog: 0 18px 40px rgba(15, 23, 42, 0.25);
 }
 
 *,
@@ -116,8 +121,16 @@ main,
 }
 
 .grid thead th {
-  background: #f4f6f9;
+  background: var(--color-surface-alt);
   font-weight: 600;
+}
+
+/* Dense body rows: content plus this small padding keeps every row under 56px
+   on desktop, while the cells still breathe. */
+.grid tbody th,
+.grid tbody td {
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
 }
 
 /* A practice column is narrow and its title may wrap onto two lines. */
@@ -130,6 +143,8 @@ main,
   display: block;
 }
 
+/* The practice's deadline, and under it its actions, each on its own line so
+   the narrow 200px column never squeezes a date beside two buttons. */
 .practice-col__due {
   display: block;
   font-size: 0.75rem;
@@ -137,17 +152,27 @@ main,
   color: var(--color-muted);
 }
 
-/* The practice header's second line: the deadline and the practice's actions,
-   small text on one line that only wraps when the narrow column cannot fit it. */
-.practice-col__meta {
+.practice-col__actions {
   display: flex;
   align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+/* The column's figures, last: the share of students that delivered and the
+   days left (or "Terminada"), small text on one line that wraps when needed. */
+.practice-col__stats {
+  display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--space-2);
+  column-gap: var(--space-2);
   margin-top: var(--space-1);
   font-size: 0.75rem;
   font-weight: 400;
   color: var(--color-muted);
+}
+
+.practice-col__days--done {
+  font-weight: 600;
 }
 
 /* The student-name column and the first (sticky) column. */
@@ -157,6 +182,31 @@ main,
   left: 0;
   background: var(--color-surface);
   z-index: 1;
+}
+
+/* The corner header names the sticky first column, so it stays fixed too. */
+.grid thead .corner {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+
+/* The summary column, last in the row: the three totals as compact badges. */
+.total-col {
+  white-space: nowrap;
+}
+
+.total-col__list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-1);
+}
+
+/* The totals reuse the cell badges, tightened so the three fit on one line. */
+.total-col .badge {
+  padding: 1px var(--space-1);
+  font-size: 0.75rem;
 }
 
 .student-col__name {
@@ -198,7 +248,7 @@ main,
 
 .student-action:hover,
 .practice-action:hover {
-  background: #e8edf3;
+  background: var(--color-surface-hover);
 }
 
 .student-action:focus-visible,
@@ -421,7 +471,7 @@ main,
 }
 
 .cell__save:hover {
-  background: #e8edf3;
+  background: var(--color-surface-hover);
 }
 
 .cell__save:focus-visible {
@@ -432,6 +482,13 @@ main,
 .cell__save:disabled {
   color: var(--color-muted);
   cursor: default;
+}
+
+/* The date picker of an empty cell keeps the browser look; this only gives it
+   the page's focus ring so keyboard focus is always visible. */
+.cell__form input:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
 }
 
 /* The "Esborra" button of a marked cell: the same small text-only action, in
@@ -472,11 +529,11 @@ main,
   background: var(--color-surface);
   color: var(--color-ink);
   font: inherit;
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
+  box-shadow: var(--shadow-dialog);
 }
 
 .dialog::backdrop {
-  background: rgba(15, 23, 42, 0.45);
+  background: var(--color-overlay);
 }
 
 .dialog__title {
@@ -512,7 +569,7 @@ main,
 }
 
 .dialog__button:hover {
-  background: #f1f4f8;
+  background: var(--color-surface-hover);
 }
 
 .dialog__button:focus-visible {
@@ -523,7 +580,7 @@ main,
 .dialog__button--confirm {
   border-color: var(--color-danger);
   background: var(--color-danger);
-  color: #ffffff;
+  color: var(--color-danger-ink);
 }
 
 .dialog__button--confirm:hover {
@@ -581,7 +638,10 @@ main,
     display: block;
   }
 
-  .grid thead .corner {
+  /* On mobile only the practice headers stay visible: the corner and the
+     summary column's header are hidden (the totals show inside each card). */
+  .grid thead .corner,
+  .grid thead .total-col {
     display: none;
   }
 
@@ -592,16 +652,11 @@ main,
     padding: var(--space-1) 0;
   }
 
-  /* On mobile the practice header stacks: the title, then the deadline and the
-     actions vertically, so nothing is squeezed beside the date. */
-  .grid thead .practice-col__meta {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-1) 0;
-  }
 
-  /* Each student row is a card. */
+  /* Each student row is a card, its cells ordered: name, totals, practices. */
   .grid tbody tr {
+    display: flex;
+    flex-direction: column;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--color-surface);
@@ -611,6 +666,7 @@ main,
 
   /* The name cell takes the full width at the top of the card. */
   .grid .student-col {
+    order: 0;
     position: static;
     max-width: none;
     border-bottom: 1px solid var(--color-border);
@@ -618,8 +674,28 @@ main,
     margin-bottom: var(--space-2);
   }
 
+  /* The totals sit below the name, above the practice cells, on their own
+     full-width line so the three badges stay readable at 360px. */
+  .grid tbody td.total-col {
+    order: 1;
+    display: block;
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: var(--space-2);
+    margin-bottom: var(--space-2);
+    white-space: normal;
+  }
+
+  .grid tbody td.total-col::before {
+    content: none;
+  }
+
+  .grid tbody td.total-col .badge {
+    margin-left: 0;
+  }
+
   /* Each data cell is one line: column title on the left, value on the right. */
   .grid td {
+    order: 2;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -630,8 +706,8 @@ main,
 
   .grid td::before {
     content: attr(data-label);
-    flex: 0 0 50%;
-    min-width: 50%;
+    flex: 0 1 50%;
+    min-width: 0;
     color: var(--color-muted);
     white-space: normal;
     word-break: normal;
@@ -641,6 +717,23 @@ main,
   .grid td .cell__content,
   .grid td .cell__form {
     margin-left: auto;
+  }
+
+  /* Each practice cell stays one line: the content shares the line with the
+     column title and shrinks instead of pushing the card wider than 360px. */
+  .grid td .cell__content,
+  .grid td .cell__form {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    min-width: 0;
+    gap: var(--space-1);
+  }
+
+  /* The date picker may shrink with the cell so the form never forces a
+     horizontal scroll at 360px. */
+  .grid td .cell__form input {
+    flex: 0 1 auto;
+    min-width: 0;
   }
 
   /* On a narrow screen the form fields, the primary action and the inline

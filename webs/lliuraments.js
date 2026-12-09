@@ -64,6 +64,52 @@ export function renderCellText(status) {
   return 'Pendent';
 }
 
+// A student's totals across every practice, derived with cellStatus so a row's
+// summary always agrees with its cells: an "on-time" delivery counts as
+// delivered, a "late" one as late, and every other practice as pending (so a
+// student with no deliveries is { delivered: 0, late: 0, pending: <number of
+// practices> }). An unknown student id is all pending. Never modifies `data`.
+export function studentTotals(data, studentId) {
+  const practices = (data && data.practices) || [];
+  const totals = { delivered: 0, late: 0, pending: 0 };
+
+  for (const practice of practices) {
+    const status = cellStatus(data, studentId, practice.id);
+    if (status === 'on-time') totals.delivered += 1;
+    else if (status === 'late') totals.late += 1;
+    else totals.pending += 1;
+  }
+
+  return totals;
+}
+
+// A practice's statistics: the whole-number percentage of students that have a
+// delivery for it (0 when there are no students) and the number of UTC
+// calendar days from `today` to its dueDate, clamped at 0 once the deadline has
+// passed. An unknown practice, or one without a dueDate, counts 0 days. Never
+// modifies `data`.
+export function practiceStats(data, practiceId, today) {
+  const students = (data && data.students) || [];
+  const deliveries = (data && data.deliveries) || [];
+  const practice = findPractice(data, practiceId);
+
+  const delivered = students.filter((student) =>
+    deliveries.some(
+      (delivery) => delivery.studentId === student.id && delivery.practiceId === practiceId,
+    ),
+  ).length;
+  const percentage =
+    students.length === 0 ? 0 : Math.round((delivered / students.length) * 100);
+
+  let daysRemaining = 0;
+  if (practice && practice.dueDate) {
+    const days = Math.round((toUtcDay(practice.dueDate) - toUtcDay(today)) / 86_400_000);
+    daysRemaining = Number.isFinite(days) && days > 0 ? days : 0;
+  }
+
+  return { percentage, daysRemaining };
+}
+
 // True only for a real calendar day written exactly as "YYYY-MM-DD". Rejects a
 // wrong shape (e.g. "2026-13-45", "15/10/2026", "") and an impossible day such
 // as "2026-02-30", so a malformed date never reaches the grid or the data file.
