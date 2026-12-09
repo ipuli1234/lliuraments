@@ -395,3 +395,166 @@ test('DELETE /api/students/:id answers 404 for an unknown id and writes nothing'
 
   assert.equal(await readFile(tempDataFile, 'utf8'), before, 'a rejected delete writes nothing');
 });
+
+// --- POST /api/practices ----------------------------------------------------
+
+function postPractice(body) {
+  return fetch(`${baseUrl}/api/practices`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    cache: 'no-store',
+    body: JSON.stringify(body),
+  });
+}
+
+function putPractice(id, body) {
+  return fetch(`${baseUrl}/api/practices/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    cache: 'no-store',
+    body: JSON.stringify(body),
+  });
+}
+
+function deletePractice(id) {
+  return fetch(`${baseUrl}/api/practices/${id}`, { method: 'DELETE', cache: 'no-store' });
+}
+
+test('POST /api/practices answers 200 with the full updated object and persists the new practice', async () => {
+  await resetDataFile();
+
+  const response = await postPractice({ title: 'Moviment parabòlic', dueDate: '2026-12-12' });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /application\/json/);
+
+  const body = await response.json();
+  assert.ok(Array.isArray(body.practices));
+  assert.ok(Array.isArray(body.students));
+  assert.ok(Array.isArray(body.deliveries));
+
+  // The fixture's highest practice id is 2, so the new practice gets id 3.
+  assert.deepEqual(
+    body.practices.find((practice) => practice.id === 3),
+    { id: 3, title: 'Moviment parabòlic', dueDate: '2026-12-12' },
+  );
+
+  // The whole updated object is now on disk in the temporary data file.
+  const persisted = JSON.parse(await readFile(tempDataFile, 'utf8'));
+  assert.deepEqual(persisted, body);
+});
+
+test('POST /api/practices answers 400 for a missing or empty title or a malformed date and writes nothing', async () => {
+  await resetDataFile();
+  const before = await readFile(tempDataFile, 'utf8');
+
+  const rejected = [
+    {}, // no body at all
+    { dueDate: '2026-12-12' }, // missing title
+    { title: '', dueDate: '2026-12-12' }, // empty title
+    { title: '   ', dueDate: '2026-12-12' }, // whitespace-only title
+    { title: 'Moviment parabòlic' }, // missing dueDate
+    { title: 'Moviment parabòlic', dueDate: '2026-13-45' }, // impossible date
+    { title: 'Moviment parabòlic', dueDate: '15/10/2026' }, // wrong date shape
+  ];
+  for (const body of rejected) {
+    const response = await postPractice(body);
+    assert.equal(response.status, 400, `400 expected for ${JSON.stringify(body)}`);
+    assert.match(response.headers.get('content-type'), /application\/json/);
+    const error = await response.json();
+    assert.equal(typeof error.error, 'string');
+    assert.ok(error.error.length > 0);
+  }
+
+  assert.equal(await readFile(tempDataFile, 'utf8'), before, 'a rejected add writes nothing');
+});
+
+// --- PUT /api/practices/:id -------------------------------------------------
+
+test('PUT /api/practices/:id answers 200 with the full updated object and persists the edit', async () => {
+  await resetDataFile();
+
+  const response = await putPractice(2, { title: 'Titració nova', dueDate: '2026-11-20' });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /application\/json/);
+
+  const body = await response.json();
+  assert.ok(Array.isArray(body.practices));
+  assert.deepEqual(
+    body.practices.find((practice) => practice.id === 2),
+    { id: 2, title: 'Titració nova', dueDate: '2026-11-20' },
+  );
+
+  const persisted = JSON.parse(await readFile(tempDataFile, 'utf8'));
+  assert.deepEqual(persisted, body);
+});
+
+test('PUT /api/practices/:id answers 404 for an unknown id and 400 for a bad title or date, writing nothing', async () => {
+  await resetDataFile();
+  const before = await readFile(tempDataFile, 'utf8');
+
+  const rejected = [
+    [99, { title: 'Titració nova', dueDate: '2026-11-20' }, 404], // unknown id
+    [1, { dueDate: '2026-11-20' }, 400], // missing title
+    [1, { title: '', dueDate: '2026-11-20' }, 400], // empty title
+    [1, { title: '   ', dueDate: '2026-11-20' }, 400], // whitespace-only title
+    [1, { title: 'Titració nova' }, 400], // missing dueDate
+    [1, { title: 'Titració nova', dueDate: '2026-02-30' }, 400], // impossible date
+    [1, { title: 'Titració nova', dueDate: '15/10/2026' }, 400], // wrong date shape
+  ];
+  for (const [id, body, status] of rejected) {
+    const response = await putPractice(id, body);
+    assert.equal(response.status, status, `HTTP ${status} expected for ${JSON.stringify(body)}`);
+    assert.match(response.headers.get('content-type'), /application\/json/);
+    const error = await response.json();
+    assert.equal(typeof error.error, 'string');
+    assert.ok(error.error.length > 0);
+  }
+
+  assert.equal(await readFile(tempDataFile, 'utf8'), before, 'a rejected edit writes nothing');
+});
+
+// --- DELETE /api/practices/:id ----------------------------------------------
+
+test('DELETE /api/practices/:id answers 200 with the full updated object and removes the practice and its deliveries', async () => {
+  await resetDataFile();
+
+  // Give practice 2 a delivery first, so a practice with deliveries is deleted
+  // while another delivery (of practice 2) must survive.
+  const marking = await postDelivery({ studentId: 1, practiceId: 2, date: '2026-11-09' });
+  assert.equal(marking.status, 200);
+
+  // Practice 1 has both deliveries of the fixture.
+  const response = await deletePractice(1);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /application\/json/);
+
+  const body = await response.json();
+  assert.ok(Array.isArray(body.practices));
+  assert.equal(body.practices.some((practice) => practice.id === 1), false);
+  assert.equal(
+    body.deliveries.some((delivery) => delivery.practiceId === 1),
+    false,
+    'the deleted practice has no deliveries left in the response',
+  );
+  assert.ok(hasDelivery(body.deliveries, 1, 2, '2026-11-09'), 'the other delivery is untouched');
+
+  // The cascade removal is persisted to the temporary data file.
+  const persisted = JSON.parse(await readFile(tempDataFile, 'utf8'));
+  assert.deepEqual(persisted, body);
+  assert.equal(persisted.practices.some((practice) => practice.id === 1), false);
+  assert.equal(persisted.deliveries.some((delivery) => delivery.practiceId === 1), false);
+});
+
+test('DELETE /api/practices/:id answers 404 for an unknown id and writes nothing', async () => {
+  await resetDataFile();
+  const before = await readFile(tempDataFile, 'utf8');
+
+  const response = await deletePractice(99);
+  assert.equal(response.status, 404);
+  assert.match(response.headers.get('content-type'), /application\/json/);
+  const body = await response.json();
+  assert.equal(typeof body.error, 'string');
+  assert.ok(body.error.length > 0);
+
+  assert.equal(await readFile(tempDataFile, 'utf8'), before, 'a rejected delete writes nothing');
+});

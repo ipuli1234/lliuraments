@@ -35,6 +35,24 @@
       </form>
       <p id="student-form-message" class="form__message" role="status"></p>
     </section>
+
+    <!-- Adding a practice. Like the student form it sits at the bottom of the
+         page, after the table and after the student form. -->
+    <section id="practices" class="card">
+      <h2 class="section-title">Nova pràctica</h2>
+      <form id="practice-form" class="form">
+        <div class="form__field">
+          <label for="practice-title">Títol</label>
+          <input id="practice-title" name="title" type="text" autocomplete="off" required>
+        </div>
+        <div class="form__field">
+          <label for="practice-due">Data límit</label>
+          <input id="practice-due" name="dueDate" type="date" required>
+        </div>
+        <button type="submit" class="form__submit">Afegeix</button>
+      </form>
+      <p id="practice-form-message" class="form__message" role="status"></p>
+    </section>
   </main>
 
   <footer class="app-footer">
@@ -42,8 +60,9 @@
   </footer>
 
   <!-- Confirmation dialog shared by the destructive actions (undo a delivery,
-       delete a student). It is opened modally from the page code, which fills
-       in the title and the message and reads back the choice. -->
+       delete a student, delete a practice). It is opened modally from the page
+       code, which fills in the title and the message and reads back the
+       choice. -->
   <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
     <h2 id="confirm-dialog-title" class="dialog__title">Esborrar la entrega?</h2>
     <p id="confirm-dialog-message" class="dialog__message"></p>

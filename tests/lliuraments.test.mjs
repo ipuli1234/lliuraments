@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  addPractice,
   addStudent,
   cellStatus,
+  deletePractice,
   deleteStudent,
   markDelivery,
+  renamePractice,
   renameStudent,
   renderCellText,
   undoDelivery,
@@ -307,4 +310,165 @@ test('deleteStudent returns a new object and never modifies its input', () => {
   assert.equal(classData.deliveries.length, 4);
   assert.notEqual(result, classData);
   assert.notEqual(result.deliveries, classData.deliveries);
+});
+
+// --- addPractice ------------------------------------------------------------
+
+// A data object with three practices, where practice 2 has two deliveries and
+// practice 3 has one, so the cascade delete can be checked against the
+// deliveries that must survive.
+const practiceData = {
+  practices: [
+    { id: 1, title: 'Xifres significatives', dueDate: '2026-10-15' },
+    { id: 2, title: 'Titració àcid-base', dueDate: '2026-11-10' },
+    { id: 3, title: 'Moviment parabòlic', dueDate: '2026-12-12' },
+  ],
+  students: [
+    { id: 1, name: 'A', group: 'G1' },
+    { id: 2, name: 'B', group: 'G1' },
+  ],
+  deliveries: [
+    { studentId: 1, practiceId: 1, date: '2026-10-14' },
+    { studentId: 1, practiceId: 2, date: '2026-11-12' },
+    { studentId: 2, practiceId: 2, date: '2026-11-09' },
+    { studentId: 2, practiceId: 3, date: '2026-11-25' },
+  ],
+};
+
+test('addPractice adds a practice with the next auto-incremented id', () => {
+  const result = addPractice(practiceData, 'Nova pràctica', '2027-01-10');
+  assert.deepEqual(result.practices.at(-1), {
+    id: 4,
+    title: 'Nova pràctica',
+    dueDate: '2027-01-10',
+  });
+  assert.equal(result.practices.length, 4);
+  // The existing practices and the deliveries are kept as they were.
+  assert.deepEqual(result.practices.slice(0, 3), practiceData.practices);
+  assert.deepEqual(result.deliveries, practiceData.deliveries);
+});
+
+test('addPractice does not reuse the id of a deleted practice', () => {
+  // Deleting practice 2 leaves ids 1 and 3: the next id is 4, not 2.
+  const result = addPractice(deletePractice(practiceData, 2), 'Nova pràctica', '2027-01-10');
+  assert.equal(result.practices.at(-1).id, 4);
+  assert.equal(result.practices.some((practice) => practice.id === 2), false);
+});
+
+test('addPractice throws Error("400") for a missing or empty title', () => {
+  for (const title of ['', '   ', undefined, null]) {
+    assert.equal(
+      thrownMessage(() => addPractice(practiceData, title, '2027-01-10')),
+      '400',
+      `expected Error("400") for title ${JSON.stringify(title)}`,
+    );
+  }
+});
+
+test('addPractice throws Error("400") for a missing or malformed dueDate', () => {
+  for (const dueDate of ['', '2026-13-45', '2026-02-30', '15/10/2026', undefined, null]) {
+    assert.equal(
+      thrownMessage(() => addPractice(practiceData, 'Nova pràctica', dueDate)),
+      '400',
+      `expected Error("400") for dueDate ${JSON.stringify(dueDate)}`,
+    );
+  }
+});
+
+test('addPractice returns a new object and never modifies its input', () => {
+  const before = structuredClone(practiceData);
+  const result = addPractice(practiceData, 'Nova pràctica', '2027-01-10');
+
+  assert.deepEqual(practiceData, before);
+  assert.equal(practiceData.practices.length, 3);
+  assert.notEqual(result, practiceData);
+  assert.notEqual(result.practices, practiceData.practices);
+  assert.equal(result.practices.length, 4);
+});
+
+// --- renamePractice ---------------------------------------------------------
+
+test('renamePractice updates the title and the dueDate', () => {
+  const result = renamePractice(practiceData, 2, 'Titració nova', '2026-11-20');
+  assert.deepEqual(
+    result.practices.find((practice) => practice.id === 2),
+    { id: 2, title: 'Titració nova', dueDate: '2026-11-20' },
+  );
+
+  // The other practices are untouched.
+  assert.deepEqual(result.practices.find((practice) => practice.id === 1), practiceData.practices[0]);
+  assert.deepEqual(result.practices.find((practice) => practice.id === 3), practiceData.practices[2]);
+});
+
+test('renamePractice throws Error("404") for an unknown id', () => {
+  assert.equal(
+    thrownMessage(() => renamePractice(practiceData, 99, 'Titració nova', '2026-11-20')),
+    '404',
+  );
+});
+
+test('renamePractice throws Error("400") for a missing or empty title or a malformed date', () => {
+  for (const title of ['', '   ', undefined, null]) {
+    assert.equal(
+      thrownMessage(() => renamePractice(practiceData, 2, title, '2026-11-20')),
+      '400',
+      `expected Error("400") for title ${JSON.stringify(title)}`,
+    );
+  }
+  for (const dueDate of ['', '2026-13-45', '2026-02-30', '15/10/2026', undefined, null]) {
+    assert.equal(
+      thrownMessage(() => renamePractice(practiceData, 2, 'Titració nova', dueDate)),
+      '400',
+      `expected Error("400") for dueDate ${JSON.stringify(dueDate)}`,
+    );
+  }
+});
+
+test('renamePractice returns a new object and never modifies its input', () => {
+  const before = structuredClone(practiceData);
+  const result = renamePractice(practiceData, 2, 'Titració nova', '2026-11-20');
+
+  assert.deepEqual(practiceData, before);
+  assert.notEqual(result, practiceData);
+  assert.notEqual(result.practices, practiceData.practices);
+  assert.deepEqual(
+    result.practices.find((practice) => practice.id === 2),
+    { id: 2, title: 'Titració nova', dueDate: '2026-11-20' },
+  );
+});
+
+// --- deletePractice ---------------------------------------------------------
+
+test('deletePractice removes the practice and every delivery of that practice', () => {
+  const result = deletePractice(practiceData, 2);
+
+  assert.equal(result.practices.some((practice) => practice.id === 2), false);
+  assert.equal(
+    result.deliveries.some((delivery) => delivery.practiceId === 2),
+    false,
+    'all deliveries of the deleted practice are gone',
+  );
+
+  // The other practices and their deliveries are untouched.
+  assert.deepEqual(result.practices, [practiceData.practices[0], practiceData.practices[2]]);
+  assert.deepEqual(result.deliveries, [
+    { studentId: 1, practiceId: 1, date: '2026-10-14' },
+    { studentId: 2, practiceId: 3, date: '2026-11-25' },
+  ]);
+});
+
+test('deletePractice throws Error("404") for an unknown id', () => {
+  assert.equal(thrownMessage(() => deletePractice(practiceData, 99)), '404');
+});
+
+test('deletePractice returns a new object and never modifies its input', () => {
+  const before = structuredClone(practiceData);
+  const result = deletePractice(practiceData, 2);
+
+  assert.deepEqual(practiceData, before);
+  assert.equal(practiceData.practices.length, 3);
+  assert.equal(practiceData.deliveries.length, 4);
+  assert.notEqual(result, practiceData);
+  assert.notEqual(result.practices, practiceData.practices);
+  assert.notEqual(result.deliveries, practiceData.deliveries);
 });

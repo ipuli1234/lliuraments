@@ -219,3 +219,73 @@ export function undoDelivery(data, studentId, practiceId) {
     deliveries: [...deliveries.slice(0, index), ...deliveries.slice(index + 1)],
   };
 }
+
+// True only for a practice title: a string with at least one non-space
+// character. A missing title, "" and "   " are all invalid, so a practice
+// without a title can never reach the data file. Shared by addPractice and
+// renamePractice.
+function isValidTitle(title) {
+  return typeof title === 'string' && title.trim().length > 0;
+}
+
+// A NEW data object with a practice added under the next auto-incremented id
+// (the highest existing id + 1, so a deleted id is never handed out again while
+// a higher one exists). The input object is never modified. Throws an Error
+// whose message is the HTTP status the API should answer:
+//   "400" when `title` is missing or empty, or `dueDate` is missing or not a
+//         real YYYY-MM-DD calendar day
+// Shared by the browser page and server.js so both agree on what is valid.
+export function addPractice(data, title, dueDate) {
+  if (!isValidTitle(title) || !isValidDate(dueDate)) throw new Error('400');
+
+  const practices = (data && data.practices) || [];
+  const nextId = practices.reduce((max, practice) => Math.max(max, practice.id), 0) + 1;
+
+  return {
+    ...data,
+    practices: [...practices, { id: nextId, title: title.trim(), dueDate }],
+  };
+}
+
+// A NEW data object with the practice `id` updated: its `title` becomes `title`
+// (trimmed) and its `dueDate` becomes `dueDate`. The input object is never
+// modified. Throws an Error whose message is the HTTP status the API should
+// answer:
+//   "400" when `title` is missing or empty, or `dueDate` is missing or not a
+//         real YYYY-MM-DD calendar day
+//   "404" when no practice has that id
+// Shared by the browser page and server.js so both agree on what is valid.
+export function renamePractice(data, id, title, dueDate) {
+  if (!isValidTitle(title) || !isValidDate(dueDate)) throw new Error('400');
+
+  const practices = (data && data.practices) || [];
+  const index = practices.findIndex((practice) => practice.id === id);
+  if (index === -1) throw new Error('404');
+
+  const updated = { ...practices[index], title: title.trim(), dueDate };
+
+  return {
+    ...data,
+    practices: [...practices.slice(0, index), updated, ...practices.slice(index + 1)],
+  };
+}
+
+// A NEW data object with the practice `id` and every delivery of that practice
+// removed (cascade, so no orphan delivery rows are left). The input object is
+// never modified. Throws an Error whose message is the HTTP status the API
+// should answer:
+//   "404" when no practice has that id
+// Shared by the browser page and server.js so both agree on what is valid.
+export function deletePractice(data, id) {
+  const practices = (data && data.practices) || [];
+  const deliveries = (data && data.deliveries) || [];
+
+  const index = practices.findIndex((practice) => practice.id === id);
+  if (index === -1) throw new Error('404');
+
+  return {
+    ...data,
+    practices: [...practices.slice(0, index), ...practices.slice(index + 1)],
+    deliveries: deliveries.filter((delivery) => delivery.practiceId !== id),
+  };
+}

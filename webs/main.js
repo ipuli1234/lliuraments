@@ -5,8 +5,11 @@
 // that asks for confirmation and then deletes the delivery with DELETE
 // /api/deliveries/:studentId/:practiceId. Each student row offers "Edita" (an
 // inline rename saved with PUT /api/students/:id) and "Esborra" (a confirmed
-// DELETE /api/students/:id), and the form at the bottom adds a student with
-// POST /api/students. Every redraw uses the data object the server answers. All
+// DELETE /api/students/:id), the form at the bottom adds a student with POST
+// /api/students, and each practice column header offers "Edita" (an inline edit
+// saved with PUT /api/practices/:id) and "Esborra" (a confirmed DELETE
+// /api/practices/:id), with a form at the bottom that adds a practice with POST
+// /api/practices. Every redraw uses the data object the server answers. All
 // dynamic text is inserted with textContent (never innerHTML) so data can never
 // inject markup.
 
@@ -29,6 +32,12 @@ const studentNameInput = document.getElementById('student-name');
 const studentGroupInput = document.getElementById('student-group');
 const studentFormMessage = document.getElementById('student-form-message');
 
+// The "Nova pràctica" form and its feedback line, at the bottom of the page.
+const practiceForm = document.getElementById('practice-form');
+const practiceTitleInput = document.getElementById('practice-title');
+const practiceDueInput = document.getElementById('practice-due');
+const practiceFormMessage = document.getElementById('practice-form-message');
+
 // The data currently shown, so a failed save can redraw the same grid (with an
 // error message) instead of blanking the page.
 let currentData = null;
@@ -36,6 +45,9 @@ let currentData = null;
 // The student whose name is being edited in place, or null. Kept here (not in
 // the DOM) so a redraw still draws that row as an editable field.
 let editingStudentId = null;
+
+// The practice whose title and deadline are being edited in place, or null.
+let editingPracticeId = null;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -186,6 +198,95 @@ function buildStudentCell(student) {
   return cell;
 }
 
+// A small text-only button of a practice header: plain, or red for a delete. It
+// carries its `data-action` (handled by the delegated click listener) and the
+// practice id it applies to; a submit button carries neither.
+function practiceButton(text, { action, practiceId, danger = false, submit = false } = {}) {
+  const button = el(
+    'button',
+    danger ? 'practice-action practice-action--danger' : 'practice-action',
+    text,
+  );
+  button.type = submit ? 'submit' : 'button';
+  if (action) button.dataset.action = action;
+  if (practiceId !== undefined) button.dataset.practiceId = String(practiceId);
+  return button;
+}
+
+// The inline edit form shown in place of a practice's title and deadline: a
+// labelled title field, a labelled date field plus "Desa" and "Cancel·la". The
+// whole form submits as one action and carries the practice id, so the submit
+// handler knows which practice was saved.
+function buildPracticeEditForm(practice) {
+  const form = document.createElement('form');
+  form.className = 'practice-edit';
+  form.dataset.practiceId = String(practice.id);
+
+  const titleLabel = el('label', 'visually-hidden', 'Títol');
+  const titleId = `edit-practice-title-${practice.id}`;
+  titleLabel.htmlFor = titleId;
+
+  const titleInput = document.createElement('input');
+  titleInput.type = 'text';
+  titleInput.id = titleId;
+  titleInput.name = 'title';
+  titleInput.value = practice.title;
+  titleInput.className = 'practice-edit__input';
+  titleInput.autocomplete = 'off';
+  titleInput.required = true;
+
+  const dueLabel = el('label', 'visually-hidden', 'Data límit');
+  const dueId = `edit-practice-due-${practice.id}`;
+  dueLabel.htmlFor = dueId;
+
+  const dueInput = document.createElement('input');
+  dueInput.type = 'date';
+  dueInput.id = dueId;
+  dueInput.name = 'dueDate';
+  dueInput.value = practice.dueDate || '';
+  dueInput.className = 'practice-edit__input';
+  dueInput.required = true;
+
+  const actions = el('div', 'practice-edit__actions');
+  actions.append(
+    practiceButton('Desa', { submit: true }),
+    practiceButton('Cancel·la', { action: 'cancel-practice-edit' }),
+  );
+
+  form.append(titleLabel, titleInput, dueLabel, dueInput, actions);
+  return form;
+}
+
+// The header cell of a practice column: the title, and below it the deadline
+// and the practice's actions ("Edita" and "Esborra"); while that practice is
+// being edited it shows the inline edit form instead.
+function buildPracticeHeader(practice) {
+  const th = document.createElement('th');
+  th.scope = 'col';
+  th.className = 'practice-col';
+
+  if (editingPracticeId === practice.id) {
+    th.append(buildPracticeEditForm(practice));
+    return th;
+  }
+
+  th.append(el('span', 'practice-col__title', practice.title));
+
+  const meta = el('div', 'practice-col__meta');
+  const due = formatDate(practice.dueDate);
+  if (due) meta.append(el('span', 'practice-col__due', `Lliurament: ${due}`));
+  meta.append(practiceButton('Edita', { action: 'edit-practice', practiceId: practice.id }));
+  meta.append(
+    practiceButton('Esborra', {
+      action: 'delete-practice',
+      practiceId: practice.id,
+      danger: true,
+    }),
+  );
+  th.append(meta);
+  return th;
+}
+
 // Build the whole grid table from the data object returned by the API.
 function buildGrid(data) {
   const { practices = [], students = [] } = data || {};
@@ -204,13 +305,7 @@ function buildGrid(data) {
   corner.textContent = 'Alumne';
   headRow.append(corner);
   for (const practice of practices) {
-    const th = document.createElement('th');
-    th.scope = 'col';
-    th.className = 'practice-col';
-    th.append(el('span', 'practice-col__title', practice.title));
-    const due = formatDate(practice.dueDate);
-    if (due) th.append(el('span', 'practice-col__due', `Lliurament: ${due}`));
-    headRow.append(th);
+    headRow.append(buildPracticeHeader(practice));
   }
   const thead = document.createElement('thead');
   thead.append(headRow);
@@ -629,21 +724,203 @@ async function handleAddStudent(event) {
   }
 }
 
-// One delegated listener: a form submit bubbles to the grid section, so a cell
-// or a student row redrawn by a previous save keeps working without rebinding
-// anything.
+// Show a message under the "Nova pràctica" form, red when it reports a failure.
+function setPracticeFormMessage(text, { error = false } = {}) {
+  practiceFormMessage.textContent = text;
+  practiceFormMessage.classList.toggle('form__message--error', error);
+}
+
+// The practice with this id in the data currently shown, or undefined.
+function findCurrentPractice(practiceId) {
+  const practices = (currentData && currentData.practices) || [];
+  return practices.find((practice) => practice.id === practiceId);
+}
+
+// Turn one practice's title and deadline into editable fields (every other
+// column stays as it is) and put the focus in the title field, so the edit works
+// with the keyboard.
+function startPracticeEdit(practiceId) {
+  editingPracticeId = practiceId;
+  renderGrid(currentData);
+  const input = document.getElementById(`edit-practice-title-${practiceId}`);
+  if (input) {
+    input.focus();
+    input.select();
+  }
+}
+
+// Leave the inline practice edit without changing anything.
+function cancelPracticeEdit() {
+  editingPracticeId = null;
+  renderGrid(currentData);
+}
+
+// Save an edited practice with PUT /api/practices/:id, then redraw the grid from
+// the server response (no reload). A failure keeps the grid visible and shows
+// the error message from the response, or a generic one when there is none.
+async function handleRenamePractice(event) {
+  const form = event.target;
+  if (!form || !form.classList.contains('practice-edit')) return;
+  event.preventDefault();
+
+  const practiceId = Number(form.dataset.practiceId);
+  const title = form.querySelector('input[name="title"]').value;
+  const dueDate = form.querySelector('input[name="dueDate"]').value;
+  const button = form.querySelector('button[type="submit"]');
+  if (button) button.disabled = true;
+
+  let response;
+  try {
+    response = await fetch(`/api/practices/${practiceId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify({ title, dueDate }),
+    });
+  } catch {
+    editingPracticeId = null;
+    renderGrid(currentData, 'No s\'han pogut desar els canvis');
+    return;
+  }
+
+  if (!response.ok) {
+    const message = await errorMessageFrom(response, 'No s\'han pogut desar els canvis');
+    editingPracticeId = null;
+    renderGrid(currentData, message);
+    return;
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    editingPracticeId = null;
+    renderGrid(currentData, 'No s\'han pogut desar els canvis');
+    return;
+  }
+
+  editingPracticeId = null;
+  renderGrid(data, undefined, 'Canvis desats');
+}
+
+// The sentence of the practice delete confirmation, naming the practice and
+// warning that its deliveries go with it.
+function describePracticeDelete(practice) {
+  if (!practice) return 'Aquesta pràctica i totes les seves entregues s\'esborraran definitivament.';
+  return `S'esborrarà ${practice.title} i totes les seves entregues. Aquesta acció no es pot desfer.`;
+}
+
+// Delete a practice (and, in the same cascade, its deliveries) once the teacher
+// confirms it, then redraw the grid from the server response.
+async function handleDeletePractice(button) {
+  const practiceId = Number(button.dataset.practiceId);
+  const practice = findCurrentPractice(practiceId);
+
+  const confirmed = await askConfirmation('Esborrar la pràctica?', describePracticeDelete(practice));
+  if (!confirmed) return;
+
+  button.disabled = true;
+
+  let response;
+  try {
+    response = await fetch(`/api/practices/${practiceId}`, { method: 'DELETE', cache: 'no-store' });
+  } catch {
+    renderGrid(currentData, 'No s\'han pogut desar els canvis');
+    return;
+  }
+
+  if (!response.ok) {
+    const message = await errorMessageFrom(response, 'No s\'han pogut desar els canvis');
+    renderGrid(currentData, message);
+    return;
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    renderGrid(currentData, 'No s\'han pogut desar els canvis');
+    return;
+  }
+
+  editingPracticeId = null;
+  renderGrid(data, undefined, 'Pràctica esborrada');
+}
+
+// Add the practice typed in the "Nova pràctica" form with POST /api/practices,
+// then redraw the grid from the server response (no reload) so the new column
+// appears. A failure keeps the grid visible and shows the error under the form.
+async function handleAddPractice(event) {
+  event.preventDefault();
+
+  // A new attempt starts from a clean feedback line.
+  setPracticeFormMessage('');
+
+  const button = practiceForm.querySelector('button[type="submit"]');
+  if (button) button.disabled = true;
+
+  try {
+    const title = practiceTitleInput.value;
+    const dueDate = practiceDueInput.value;
+
+    let response;
+    try {
+      response = await fetch('/api/practices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({ title, dueDate }),
+      });
+    } catch {
+      setPracticeFormMessage('No s\'han pogut desar els canvis', { error: true });
+      return;
+    }
+
+    if (!response.ok) {
+      const message = await errorMessageFrom(response, 'No s\'han pogut desar els canvis');
+      setPracticeFormMessage(message, { error: true });
+      return;
+    }
+
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      setPracticeFormMessage('No s\'han pogut desar els canvis', { error: true });
+      return;
+    }
+
+    // The practice is added: clear the form and redraw the grid from the response.
+    practiceForm.reset();
+    editingPracticeId = null;
+    renderGrid(data);
+    setPracticeFormMessage('Pràctica afegida');
+    practiceTitleInput.focus();
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+// One delegated listener: a form submit bubbles to the grid section, so a cell,
+// a student row or a practice header redrawn by a previous save keeps working
+// without rebinding anything.
 gridSection.addEventListener('submit', (event) => {
   const form = event.target;
   if (form && form.classList.contains('student-edit')) {
     handleRename(event);
     return;
   }
+  if (form && form.classList.contains('practice-edit')) {
+    handleRenamePractice(event);
+    return;
+  }
   handleSave(event);
 });
 
-// One delegated listener for every action of the grid rows — the "Esborra" of a
-// marked cell and the "Edita", "Cancel·la" and "Esborra" of a student — which
-// also survives every redraw of the grid.
+// One delegated listener for every action of the grid — the "Esborra" of a
+// marked cell, the "Edita", "Cancel·la" and "Esborra" of a student, and the
+// "Edita", "Cancel·la" and "Esborra" of a practice — which also survives every
+// redraw of the grid.
 gridSection.addEventListener('click', (event) => {
   if (!event.target.closest) return;
 
@@ -666,10 +943,31 @@ gridSection.addEventListener('click', (event) => {
   }
 
   const remove = event.target.closest('button[data-action="delete-student"]');
-  if (remove) handleDelete(remove);
+  if (remove) {
+    handleDelete(remove);
+    return;
+  }
+
+  const editPractice = event.target.closest('button[data-action="edit-practice"]');
+  if (editPractice) {
+    startPracticeEdit(Number(editPractice.dataset.practiceId));
+    return;
+  }
+
+  const cancelPractice = event.target.closest('button[data-action="cancel-practice-edit"]');
+  if (cancelPractice) {
+    cancelPracticeEdit();
+    return;
+  }
+
+  const deletePracticeButton = event.target.closest('button[data-action="delete-practice"]');
+  if (deletePracticeButton) handleDeletePractice(deletePracticeButton);
 });
 
 // The "Nou alumne" form at the bottom of the page.
 studentForm.addEventListener('submit', handleAddStudent);
+
+// The "Nova pràctica" form at the bottom of the page.
+practiceForm.addEventListener('submit', handleAddPractice);
 
 loadGrid();

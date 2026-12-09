@@ -1,8 +1,9 @@
 // HTTP server for the "Lliuraments" app. Node built-in modules only.
 // Serves the static files from webs/ and a JSON API under /api: a read-only
 // GET /api/data, a POST /api/deliveries that persists a delivery and a
-// DELETE /api/deliveries/:studentId/:practiceId that removes one, and the
-// student routes (POST /api/students, PUT and DELETE /api/students/:id).
+// DELETE /api/deliveries/:studentId/:practiceId that removes one, the student
+// routes (POST /api/students, PUT and DELETE /api/students/:id), and the
+// practice routes (POST /api/practices, PUT and DELETE /api/practices/:id).
 
 import { createServer as createHttpServer } from 'node:http';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -10,10 +11,13 @@ import { dirname, join, normalize, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  addPractice,
   addStudent,
   cellStatus,
+  deletePractice,
   deleteStudent,
   markDelivery,
+  renamePractice,
   renameStudent,
   renderCellText,
   undoDelivery,
@@ -318,6 +322,111 @@ export function createRequestHandler(dataFile = DEFAULT_DATA_FILE) {
           sendJson(res, 404, { error: 'Alumne desconegut' });
         } else if (error.message === '400') {
           sendJson(res, 400, { error: 'El nom de l\'alumne és obligatori' });
+        } else {
+          sendJson(res, 500, { error: 'No s\'han pogut desar els canvis' });
+        }
+        return;
+      }
+
+      try {
+        await writeDataFile(dataFile, updated);
+      } catch {
+        sendJson(res, 500, { error: 'No s\'han pogut desar els canvis' });
+        return;
+      }
+
+      sendJson(res, 200, updated);
+      return;
+    }
+
+    // Create a practice: persist it and answer with the full updated data object.
+    if (pathname === '/api/practices' && req.method === 'POST') {
+      let body;
+      try {
+        const raw = await readBody(req);
+        body = raw ? JSON.parse(raw) : null;
+      } catch {
+        sendJson(res, 400, { error: 'Sol·licitud no vàlida' });
+        return;
+      }
+
+      const { title, dueDate } = body && typeof body === 'object' ? body : {};
+
+      let data;
+      try {
+        data = JSON.parse(await readFile(dataFile, 'utf8'));
+      } catch {
+        sendJson(res, 500, { error: 'No s\'han pogut carregar les dades' });
+        return;
+      }
+
+      // Reuse the shared logic: it throws Error("400") for a missing or empty
+      // title or a malformed date, and a 400 never writes the data file.
+      let updated;
+      try {
+        updated = addPractice(data, title, dueDate);
+      } catch (error) {
+        if (error.message === '400') {
+          sendJson(res, 400, { error: 'Cal un títol i una data límit vàlids' });
+        } else {
+          sendJson(res, 500, { error: 'No s\'ha pogut desar la pràctica' });
+        }
+        return;
+      }
+
+      try {
+        await writeDataFile(dataFile, updated);
+      } catch {
+        sendJson(res, 500, { error: 'No s\'ha pogut desar la pràctica' });
+        return;
+      }
+
+      sendJson(res, 200, updated);
+      return;
+    }
+
+    // Edit or delete a practice: the answer is the full updated data object.
+    // Deleting a practice also removes its deliveries (cascade). The id is the
+    // numeric practice id.
+    const practiceMatch = /^\/api\/practices\/([^/]+)$/.exec(pathname);
+    if (practiceMatch && (req.method === 'PUT' || req.method === 'DELETE')) {
+      const id = Number(practiceMatch[1]);
+
+      let body = null;
+      if (req.method === 'PUT') {
+        try {
+          const raw = await readBody(req);
+          body = raw ? JSON.parse(raw) : null;
+        } catch {
+          sendJson(res, 400, { error: 'Sol·licitud no vàlida' });
+          return;
+        }
+      }
+
+      let data;
+      try {
+        data = JSON.parse(await readFile(dataFile, 'utf8'));
+      } catch {
+        sendJson(res, 500, { error: 'No s\'han pogut carregar les dades' });
+        return;
+      }
+
+      // Reuse the shared logic: it throws Error("400") for a missing or empty
+      // title or a malformed date, and Error("404") for an unknown id; neither
+      // case writes the file.
+      let updated;
+      try {
+        if (req.method === 'PUT') {
+          const { title, dueDate } = body && typeof body === 'object' ? body : {};
+          updated = renamePractice(data, id, title, dueDate);
+        } else {
+          updated = deletePractice(data, id);
+        }
+      } catch (error) {
+        if (error.message === '404') {
+          sendJson(res, 404, { error: 'Pràctica desconeguda' });
+        } else if (error.message === '400') {
+          sendJson(res, 400, { error: 'Cal un títol i una data límit vàlids' });
         } else {
           sendJson(res, 500, { error: 'No s\'han pogut desar els canvis' });
         }

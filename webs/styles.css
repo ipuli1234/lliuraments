@@ -132,6 +132,18 @@ main,
 
 .practice-col__due {
   display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+/* The practice header's second line: the deadline and the practice's actions,
+   small text on one line that only wraps when the narrow column cannot fit it. */
+.practice-col__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
   margin-top: var(--space-1);
   font-size: 0.75rem;
   font-weight: 400;
@@ -168,9 +180,11 @@ main,
   gap: var(--space-1) var(--space-2);
 }
 
-/* A small text-only row action: no background and no border, coloured in the
-   accent (or in red for a delete) and compact enough for the row. */
-.student-action {
+/* A small text-only row action — a student row's "Edita"/"Esborra" and a
+   practice header's ones: no background and no border, coloured in the accent
+   (or in red for a delete) and compact enough for the row. */
+.student-action,
+.practice-action {
   border: none;
   background: none;
   padding: 2px var(--space-2);
@@ -182,30 +196,43 @@ main,
   cursor: pointer;
 }
 
-.student-action:hover {
+.student-action:hover,
+.practice-action:hover {
   background: #e8edf3;
 }
 
-.student-action:focus-visible {
+.student-action:focus-visible,
+.practice-action:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
 
-.student-action:disabled {
+.student-action:disabled,
+.practice-action:disabled {
   color: var(--color-muted);
   cursor: default;
 }
 
-.student-action--danger {
+.student-action--danger,
+.practice-action--danger {
   color: var(--color-danger);
 }
 
-.student-action--danger:hover {
+.student-action--danger:hover,
+.practice-action--danger:hover {
   background: var(--color-danger-soft);
 }
 
-.student-action--danger:focus-visible {
+.student-action--danger:focus-visible,
+.practice-action--danger:focus-visible {
   outline-color: var(--color-danger);
+}
+
+/* A practice header action sits in the narrow practice column: the same small
+   text-only button, tightened so it fits beside the deadline. */
+.practice-action {
+  padding: 0 var(--space-1);
+  font-size: 0.75rem;
 }
 
 /* The inline rename form of a student row: the name field and its two actions
@@ -232,6 +259,37 @@ main,
 .student-edit__input:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
+}
+
+/* The inline edit form of a practice header: the title field, the date field
+   and the two actions stack inside the narrow practice column. */
+.practice-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: stretch;
+}
+
+.practice-edit__input {
+  font: inherit;
+  font-size: 0.875rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.practice-edit__input:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.practice-edit__actions {
+  display: flex;
+  gap: var(--space-1);
 }
 
 /* The "Nou alumne" form at the bottom of the page: labelled fields side by side
@@ -532,6 +590,14 @@ main,
     max-width: none;
     border-bottom: none;
     padding: var(--space-1) 0;
+  }
+
+  /* On mobile the practice header stacks: the title, then the deadline and the
+     actions vertically, so nothing is squeezed beside the date. */
+  .grid thead .practice-col__meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1) 0;
   }
 
   /* Each student row is a card. */
