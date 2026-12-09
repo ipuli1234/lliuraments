@@ -1,14 +1,23 @@
 // HTTP server for the "Lliuraments" app. Node built-in modules only.
 // Serves the static files from webs/ and a JSON API under /api: a read-only
 // GET /api/data, a POST /api/deliveries that persists a delivery and a
-// DELETE /api/deliveries/:studentId/:practiceId that removes one.
+// DELETE /api/deliveries/:studentId/:practiceId that removes one, and the
+// student routes (POST /api/students, PUT and DELETE /api/students/:id).
 
 import { createServer as createHttpServer } from 'node:http';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, normalize, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { cellStatus, markDelivery, renderCellText, undoDelivery } from './webs/lliuraments.js';
+import {
+  addStudent,
+  cellStatus,
+  deleteStudent,
+  markDelivery,
+  renameStudent,
+  renderCellText,
+  undoDelivery,
+} from './webs/lliuraments.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = join(HERE, 'webs');
@@ -216,6 +225,109 @@ export function createRequestHandler(dataFile = DEFAULT_DATA_FILE) {
         await writeDataFile(dataFile, updated);
       } catch {
         sendJson(res, 500, { error: 'No s\'ha pogut esborrar l\'entrega' });
+        return;
+      }
+
+      sendJson(res, 200, updated);
+      return;
+    }
+
+    // Create a student: persist it and answer with the full updated data object.
+    if (pathname === '/api/students' && req.method === 'POST') {
+      let body;
+      try {
+        const raw = await readBody(req);
+        body = raw ? JSON.parse(raw) : null;
+      } catch {
+        sendJson(res, 400, { error: 'Sol·licitud no vàlida' });
+        return;
+      }
+
+      const { name, group } = body && typeof body === 'object' ? body : {};
+
+      let data;
+      try {
+        data = JSON.parse(await readFile(dataFile, 'utf8'));
+      } catch {
+        sendJson(res, 500, { error: 'No s\'han pogut carregar les dades' });
+        return;
+      }
+
+      // Reuse the shared logic: it throws Error("400") for a missing or empty
+      // name, and a 400 never writes the data file.
+      let updated;
+      try {
+        updated = addStudent(data, name, group);
+      } catch (error) {
+        if (error.message === '400') {
+          sendJson(res, 400, { error: 'El nom de l\'alumne és obligatori' });
+        } else {
+          sendJson(res, 500, { error: 'No s\'ha pogut desar l\'alumne' });
+        }
+        return;
+      }
+
+      try {
+        await writeDataFile(dataFile, updated);
+      } catch {
+        sendJson(res, 500, { error: 'No s\'ha pogut desar l\'alumne' });
+        return;
+      }
+
+      sendJson(res, 200, updated);
+      return;
+    }
+
+    // Rename a student (and change the group when the body carries one): the
+    // answer is the full updated data object. The id is the numeric student id.
+    const studentMatch = /^\/api\/students\/([^/]+)$/.exec(pathname);
+    if (studentMatch && (req.method === 'PUT' || req.method === 'DELETE')) {
+      const id = Number(studentMatch[1]);
+
+      let body = null;
+      if (req.method === 'PUT') {
+        try {
+          const raw = await readBody(req);
+          body = raw ? JSON.parse(raw) : null;
+        } catch {
+          sendJson(res, 400, { error: 'Sol·licitud no vàlida' });
+          return;
+        }
+      }
+
+      let data;
+      try {
+        data = JSON.parse(await readFile(dataFile, 'utf8'));
+      } catch {
+        sendJson(res, 500, { error: 'No s\'han pogut carregar les dades' });
+        return;
+      }
+
+      // Reuse the shared logic: it throws Error("400") for a missing or empty
+      // name and Error("404") for an unknown id; neither case writes the file.
+      let updated;
+      try {
+        if (req.method === 'PUT') {
+          const { name, group } = body && typeof body === 'object' ? body : {};
+          updated = renameStudent(data, id, name, group);
+        } else {
+          updated = deleteStudent(data, id);
+        }
+      } catch (error) {
+        if (error.message === '404') {
+          sendJson(res, 404, { error: 'Alumne desconegut' });
+        } else if (error.message === '400') {
+          sendJson(res, 400, { error: 'El nom de l\'alumne és obligatori' });
+        } else {
+          sendJson(res, 500, { error: 'No s\'han pogut desar els canvis' });
+        }
+        return;
+      }
+
+      try {
+        await writeDataFile(dataFile, updated);
+      } catch {
+        sendJson(res, 500, { error: 'No s\'han pogut desar els canvis' });
         return;
       }
 

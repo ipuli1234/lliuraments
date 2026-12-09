@@ -108,6 +108,89 @@ export function markDelivery(data, studentId, practiceId, date) {
   };
 }
 
+// True only for a student name that is a string with at least one non-space
+// character. A missing name, "" and "   " are all invalid, so a nameless
+// student can never reach the data file. Shared by addStudent and
+// renameStudent.
+function isValidName(name) {
+  return typeof name === 'string' && name.trim().length > 0;
+}
+
+// A student's group as stored in the data file: the trimmed string, or an empty
+// string when the body carries no group. Keeps every student object shaped the
+// same way ({ id, name, group }).
+function normalizeGroup(group) {
+  return typeof group === 'string' ? group.trim() : '';
+}
+
+// A NEW data object with a student added under the next auto-incremented id
+// (the highest existing id + 1, so a deleted id is never handed out again while
+// a higher one exists). The input object is never modified. Throws an Error
+// whose message is the HTTP status the API should answer:
+//   "400" when `name` is missing or empty
+// Shared by the browser page and server.js so both agree on what is valid.
+export function addStudent(data, name, group) {
+  if (!isValidName(name)) throw new Error('400');
+
+  const students = (data && data.students) || [];
+  const nextId = students.reduce((max, student) => Math.max(max, student.id), 0) + 1;
+
+  return {
+    ...data,
+    students: [
+      ...students,
+      { id: nextId, name: name.trim(), group: normalizeGroup(group) },
+    ],
+  };
+}
+
+// A NEW data object with the student `id` renamed: its `name` becomes `name`
+// (trimmed) and its `group` becomes `group` when the body carries one, keeping
+// the current group otherwise. The input object is never modified. Throws an
+// Error whose message is the HTTP status the API should answer:
+//   "400" when `name` is missing or empty
+//   "404" when no student has that id
+// Shared by the browser page and server.js so both agree on what is valid.
+export function renameStudent(data, id, name, group) {
+  if (!isValidName(name)) throw new Error('400');
+
+  const students = (data && data.students) || [];
+  const index = students.findIndex((student) => student.id === id);
+  if (index === -1) throw new Error('404');
+
+  const current = students[index];
+  const updated = {
+    ...current,
+    name: name.trim(),
+    group: typeof group === 'string' ? group.trim() : current.group,
+  };
+
+  return {
+    ...data,
+    students: [...students.slice(0, index), updated, ...students.slice(index + 1)],
+  };
+}
+
+// A NEW data object with the student `id` and every delivery of that student
+// removed (cascade, so no orphan delivery rows are left). The input object is
+// never modified. Throws an Error whose message is the HTTP status the API
+// should answer:
+//   "404" when no student has that id
+// Shared by the browser page and server.js so both agree on what is valid.
+export function deleteStudent(data, id) {
+  const students = (data && data.students) || [];
+  const deliveries = (data && data.deliveries) || [];
+
+  const index = students.findIndex((student) => student.id === id);
+  if (index === -1) throw new Error('404');
+
+  return {
+    ...data,
+    students: [...students.slice(0, index), ...students.slice(index + 1)],
+    deliveries: deliveries.filter((delivery) => delivery.studentId !== id),
+  };
+}
+
 // A NEW data object with the delivery for the (studentId, practiceId) cell
 // removed. The input object is never modified: the result is a fresh object
 // with a fresh deliveries array. Throws an Error whose message is the HTTP

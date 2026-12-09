@@ -250,3 +250,148 @@ test('DELETE /api/deliveries/:studentId/:practiceId answers 404 for an unknown p
     'a rejected undo writes nothing',
   );
 });
+
+// --- POST /api/students -----------------------------------------------------
+
+function postStudent(body) {
+  return fetch(`${baseUrl}/api/students`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    cache: 'no-store',
+    body: JSON.stringify(body),
+  });
+}
+
+function putStudent(id, body) {
+  return fetch(`${baseUrl}/api/students/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    cache: 'no-store',
+    body: JSON.stringify(body),
+  });
+}
+
+function deleteStudent(id) {
+  return fetch(`${baseUrl}/api/students/${id}`, { method: 'DELETE', cache: 'no-store' });
+}
+
+test('POST /api/students answers 200 with the full updated object and persists the new student', async () => {
+  await resetDataFile();
+
+  const response = await postStudent({ name: 'Nora Bosch', group: '1r BAT B' });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /application\/json/);
+
+  const body = await response.json();
+  assert.ok(Array.isArray(body.practices));
+  assert.ok(Array.isArray(body.students));
+  assert.ok(Array.isArray(body.deliveries));
+
+  // The fixture's highest student id is 2, so the new student gets id 3.
+  const added = body.students.find((student) => student.name === 'Nora Bosch');
+  assert.deepEqual(added, { id: 3, name: 'Nora Bosch', group: '1r BAT B' });
+
+  // The whole updated object is now on disk in the temporary data file.
+  const persisted = JSON.parse(await readFile(tempDataFile, 'utf8'));
+  assert.deepEqual(persisted, body);
+});
+
+test('POST /api/students answers 400 for a missing or empty name and writes nothing', async () => {
+  await resetDataFile();
+  const before = await readFile(tempDataFile, 'utf8');
+
+  const rejected = [{ group: '1r BAT A' }, { name: '', group: '1r BAT A' }, { name: '   ' }];
+  for (const body of rejected) {
+    const response = await postStudent(body);
+    assert.equal(response.status, 400, `400 expected for ${JSON.stringify(body)}`);
+    assert.match(response.headers.get('content-type'), /application\/json/);
+    const error = await response.json();
+    assert.equal(typeof error.error, 'string');
+    assert.ok(error.error.length > 0);
+  }
+
+  assert.equal(await readFile(tempDataFile, 'utf8'), before, 'a rejected add writes nothing');
+});
+
+// --- PUT /api/students/:id --------------------------------------------------
+
+test('PUT /api/students/:id answers 200 with the full updated object and persists the rename', async () => {
+  await resetDataFile();
+
+  const response = await putStudent(2, { name: 'Marc Ferrer Roca', group: '1r BAT B' });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /application\/json/);
+
+  const body = await response.json();
+  assert.ok(Array.isArray(body.students));
+  assert.deepEqual(
+    body.students.find((student) => student.id === 2),
+    { id: 2, name: 'Marc Ferrer Roca', group: '1r BAT B' },
+  );
+
+  const persisted = JSON.parse(await readFile(tempDataFile, 'utf8'));
+  assert.deepEqual(persisted, body);
+});
+
+test('PUT /api/students/:id answers 404 for an unknown id and 400 for a missing or empty name, writing nothing', async () => {
+  await resetDataFile();
+  const before = await readFile(tempDataFile, 'utf8');
+
+  const rejected = [
+    [99, { name: 'Algú' }, 404], // unknown id
+    [1, { group: '1r BAT A' }, 400], // missing name
+    [1, { name: '', group: '1r BAT A' }, 400], // empty name
+    [1, { name: '   ' }, 400], // whitespace-only name
+  ];
+  for (const [id, body, status] of rejected) {
+    const response = await putStudent(id, body);
+    assert.equal(response.status, status, `HTTP ${status} expected for ${JSON.stringify(body)}`);
+    assert.match(response.headers.get('content-type'), /application\/json/);
+    const error = await response.json();
+    assert.equal(typeof error.error, 'string');
+    assert.ok(error.error.length > 0);
+  }
+
+  assert.equal(await readFile(tempDataFile, 'utf8'), before, 'a rejected rename writes nothing');
+});
+
+// --- DELETE /api/students/:id ----------------------------------------------
+
+test('DELETE /api/students/:id answers 200 with the full updated object and removes the student and their deliveries', async () => {
+  await resetDataFile();
+
+  // Student 2 has one delivery in the fixture; student 1 has another one.
+  const response = await deleteStudent(2);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /application\/json/);
+
+  const body = await response.json();
+  assert.ok(Array.isArray(body.students));
+  assert.equal(body.students.some((student) => student.id === 2), false);
+  assert.equal(
+    body.deliveries.some((delivery) => delivery.studentId === 2),
+    false,
+    'the deleted student has no deliveries left in the response',
+  );
+  assert.ok(hasDelivery(body.deliveries, 1, 1, '2026-10-14'), 'the other delivery is untouched');
+
+  // The cascade removal is persisted to the temporary data file.
+  const persisted = JSON.parse(await readFile(tempDataFile, 'utf8'));
+  assert.deepEqual(persisted, body);
+  assert.equal(persisted.students.some((student) => student.id === 2), false);
+  assert.equal(persisted.deliveries.some((delivery) => delivery.studentId === 2), false);
+});
+
+test('DELETE /api/students/:id answers 404 for an unknown id and writes nothing', async () => {
+  await resetDataFile();
+  const before = await readFile(tempDataFile, 'utf8');
+
+  const response = await deleteStudent(99);
+  assert.equal(response.status, 404);
+  assert.match(response.headers.get('content-type'), /application\/json/);
+  const body = await response.json();
+  assert.equal(typeof body.error, 'string');
+  assert.ok(body.error.length > 0);
+
+  assert.equal(await readFile(tempDataFile, 'utf8'), before, 'a rejected delete writes nothing');
+});

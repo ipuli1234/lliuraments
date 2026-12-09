@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cellStatus, markDelivery, renderCellText, undoDelivery } from '../webs/lliuraments.js';
+import {
+  addStudent,
+  cellStatus,
+  deleteStudent,
+  markDelivery,
+  renameStudent,
+  renderCellText,
+  undoDelivery,
+} from '../webs/lliuraments.js';
 
 // A data object shaped like GET /api/data: practices carry the dueDate that
 // cellStatus compares each delivery date against.
@@ -165,4 +173,138 @@ test('undoDelivery leaves cellStatus and renderCellText untouched for the other 
   assert.equal(cellStatus(result, 1, 3), 'pending');
   assert.equal(renderCellText(cellStatus(result, 1, 2)), 'Tard');
   assert.equal(renderCellText(cellStatus(result, 1, 4)), 'Pendent');
+});
+
+// --- addStudent -------------------------------------------------------------
+
+// A second data object with three students, so the auto-incremented id and the
+// cascade delete can be tested while other students keep their deliveries.
+const classData = {
+  practices: data.practices,
+  students: [
+    { id: 1, name: 'A', group: 'G1' },
+    { id: 2, name: 'B', group: 'G1' },
+    { id: 3, name: 'C', group: 'G2' },
+  ],
+  deliveries: [
+    { studentId: 1, practiceId: 1, date: '2026-10-14' },
+    { studentId: 2, practiceId: 1, date: '2026-10-21' },
+    { studentId: 2, practiceId: 2, date: '2026-11-12' },
+    { studentId: 3, practiceId: 4, date: '2026-12-01' },
+  ],
+};
+
+test('addStudent adds a student with the next auto-incremented id', () => {
+  const result = addStudent(classData, 'Dora Mas', '1r BAT B');
+  const added = result.students.at(-1);
+  assert.deepEqual(added, { id: 4, name: 'Dora Mas', group: '1r BAT B' });
+  assert.equal(result.students.length, 4);
+});
+
+test('addStudent does not reuse the id of a deleted student', () => {
+  // Deleting student 2 leaves ids 1 and 3: the next id is 4, not 2.
+  const result = addStudent(deleteStudent(classData, 2), 'Dora Mas', '1r BAT B');
+  assert.equal(result.students.at(-1).id, 4);
+  assert.equal(result.students.some((student) => student.id === 2), false);
+});
+
+test('addStudent throws Error("400") for a missing or empty name', () => {
+  for (const name of ['', '   ', undefined, null]) {
+    assert.equal(
+      thrownMessage(() => addStudent(classData, name, '1r BAT A')),
+      '400',
+      `expected Error("400") for name ${JSON.stringify(name)}`,
+    );
+  }
+});
+
+test('addStudent returns a new object and never modifies its input', () => {
+  const before = structuredClone(classData);
+  const result = addStudent(classData, 'Dora Mas', '1r BAT B');
+
+  assert.deepEqual(classData, before);
+  assert.notEqual(result, classData);
+  assert.notEqual(result.students, classData.students);
+  assert.equal(result.students.length, 4);
+});
+
+// --- renameStudent ----------------------------------------------------------
+
+test('renameStudent updates the name and the group', () => {
+  const result = renameStudent(classData, 2, 'Beatriu Soler', '1r BAT B');
+  const renamed = result.students.find((student) => student.id === 2);
+  assert.deepEqual(renamed, { id: 2, name: 'Beatriu Soler', group: '1r BAT B' });
+
+  // The other students are untouched.
+  assert.deepEqual(result.students.find((student) => student.id === 1), classData.students[0]);
+  assert.deepEqual(result.students.find((student) => student.id === 3), classData.students[2]);
+});
+
+test('renameStudent keeps the current group when the body carries none', () => {
+  const result = renameStudent(classData, 2, 'Beatriu Soler');
+  assert.equal(result.students.find((student) => student.id === 2).group, 'G1');
+});
+
+test('renameStudent throws Error("404") for an unknown id', () => {
+  assert.equal(thrownMessage(() => renameStudent(classData, 99, 'Beatriu Soler', 'G')), '404');
+});
+
+test('renameStudent throws Error("400") for a missing or empty name', () => {
+  for (const name of ['', '   ', undefined, null]) {
+    assert.equal(
+      thrownMessage(() => renameStudent(classData, 2, name, 'G')),
+      '400',
+      `expected Error("400") for name ${JSON.stringify(name)}`,
+    );
+  }
+});
+
+test('renameStudent returns a new object and never modifies its input', () => {
+  const before = structuredClone(classData);
+  const result = renameStudent(classData, 2, 'Beatriu Soler', '1r BAT B');
+
+  assert.deepEqual(classData, before);
+  assert.notEqual(result, classData);
+  assert.notEqual(result.students, classData.students);
+  assert.equal(result.students.find((student) => student.id === 2).name, 'Beatriu Soler');
+});
+
+// --- deleteStudent ----------------------------------------------------------
+
+test('deleteStudent removes the student and every delivery of that student', () => {
+  const result = deleteStudent(classData, 2);
+
+  assert.equal(result.students.some((student) => student.id === 2), false);
+  assert.equal(
+    result.deliveries.some((delivery) => delivery.studentId === 2),
+    false,
+    'all deliveries of the deleted student are gone',
+  );
+
+  // The other students and their deliveries are untouched.
+  assert.deepEqual(result.students, [classData.students[0], classData.students[2]]);
+  assert.equal(
+    result.deliveries.some((delivery) => delivery.studentId === 1 && delivery.practiceId === 1),
+    true,
+  );
+  assert.equal(
+    result.deliveries.some((delivery) => delivery.studentId === 3 && delivery.practiceId === 4),
+    true,
+  );
+  assert.equal(result.deliveries.length, 2);
+});
+
+test('deleteStudent throws Error("404") for an unknown id', () => {
+  assert.equal(thrownMessage(() => deleteStudent(classData, 99)), '404');
+});
+
+test('deleteStudent returns a new object and never modifies its input', () => {
+  const before = structuredClone(classData);
+  const result = deleteStudent(classData, 2);
+
+  assert.deepEqual(classData, before);
+  assert.equal(classData.students.length, 3);
+  assert.equal(classData.deliveries.length, 4);
+  assert.notEqual(result, classData);
+  assert.notEqual(result.deliveries, classData.deliveries);
 });

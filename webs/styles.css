@@ -6,6 +6,8 @@
   --color-ink: #1f2933;
   --color-muted: #5b6675;
   --color-accent: #1f4e79;
+  --color-accent-dark: #173b5c;
+  --color-accent-ink: #ffffff;
   --color-danger: #b91c1c;
   --color-danger-dark: #991b1b;
   --color-danger-soft: #fbeaea;
@@ -156,6 +158,156 @@ main,
   font-size: 0.75rem;
   font-weight: 400;
   color: var(--color-muted);
+}
+
+/* The student's name and its actions ("Edita", "Esborra") share one line. */
+.student-col__head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* A small text-only row action: no background and no border, coloured in the
+   accent (or in red for a delete) and compact enough for the row. */
+.student-action {
+  border: none;
+  background: none;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.student-action:hover {
+  background: #e8edf3;
+}
+
+.student-action:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.student-action:disabled {
+  color: var(--color-muted);
+  cursor: default;
+}
+
+.student-action--danger {
+  color: var(--color-danger);
+}
+
+.student-action--danger:hover {
+  background: var(--color-danger-soft);
+}
+
+.student-action--danger:focus-visible {
+  outline-color: var(--color-danger);
+}
+
+/* The inline rename form of a student row: the name field and its two actions
+   stay on one line and fit the name column. */
+.student-edit {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.student-edit__input {
+  font: inherit;
+  font-size: 0.875rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  min-width: 8rem;
+  max-width: 100%;
+}
+
+.student-edit__input:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* The "Nou alumne" form at the bottom of the page: labelled fields side by side
+   and the primary action at the end of the row. */
+.form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.form__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.form__field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.form__field input {
+  font: inherit;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.form__field input:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* The primary action of a form: a filled, high-contrast button. */
+.form__submit {
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-5);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.form__submit:hover {
+  background: var(--color-accent-dark);
+}
+
+.form__submit:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.form__submit:disabled {
+  background: var(--color-muted);
+  border-color: var(--color-muted);
+  cursor: default;
+}
+
+/* The feedback line under a form: a confirmation in the accent colour, red for
+   a failure. */
+.form__message {
+  margin: var(--space-3) 0 0;
+  min-height: 1.25em;
+  font-size: 0.875rem;
+  color: var(--color-accent);
+}
+
+.form__message--error {
+  color: var(--color-danger);
 }
 
 /* Status badges: the text always sits beside a soft background colour. */
@@ -423,5 +575,15 @@ main,
   .grid td .cell__content,
   .grid td .cell__form {
     margin-left: auto;
+  }
+
+  /* On a narrow screen the form fields, the primary action and the inline
+     rename field take the full width, so nothing is squeezed. */
+  .form__submit {
+    width: 100%;
+  }
+
+  .student-edit__input {
+    flex: 1 1 100%;
   }
 }

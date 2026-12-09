@@ -3,24 +3,39 @@
 // delivery through POST /api/deliveries and redraws the grid from the response
 // (no reload); a marked cell shows its status, its date and an "Esborra" button
 // that asks for confirmation and then deletes the delivery with DELETE
-// /api/deliveries/:studentId/:practiceId. All dynamic text is inserted with
-// textContent (never innerHTML) so data can never inject markup.
+// /api/deliveries/:studentId/:practiceId. Each student row offers "Edita" (an
+// inline rename saved with PUT /api/students/:id) and "Esborra" (a confirmed
+// DELETE /api/students/:id), and the form at the bottom adds a student with
+// POST /api/students. Every redraw uses the data object the server answers. All
+// dynamic text is inserted with textContent (never innerHTML) so data can never
+// inject markup.
 
 import { cellStatus, renderCellText } from './lliuraments.js';
 
 const gridSection = document.getElementById('grid');
 
-// The confirmation dialog, its message line and its two buttons (see
+// The confirmation dialog, its title, its message line and its two buttons (see
 // index.html). It is opened with showModal() so the browser traps the focus
 // inside it and Esc cancels it, without any native confirm() dialog.
 const confirmDialog = document.getElementById('confirm-dialog');
+const confirmTitle = document.getElementById('confirm-dialog-title');
 const confirmMessage = document.getElementById('confirm-dialog-message');
 const confirmButton = confirmDialog.querySelector('[data-choice="confirm"]');
 const cancelButton = confirmDialog.querySelector('[data-choice="cancel"]');
 
+// The "Nou alumne" form and its feedback line at the bottom of the page.
+const studentForm = document.getElementById('student-form');
+const studentNameInput = document.getElementById('student-name');
+const studentGroupInput = document.getElementById('student-group');
+const studentFormMessage = document.getElementById('student-form-message');
+
 // The data currently shown, so a failed save can redraw the same grid (with an
 // error message) instead of blanking the page.
 let currentData = null;
+
+// The student whose name is being edited in place, or null. Kept here (not in
+// the DOM) so a redraw still draws that row as an editable field.
+let editingStudentId = null;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -102,6 +117,75 @@ function buildMarkedCell(data, student, practice) {
   return cell;
 }
 
+// A small text-only button of a student row: plain, or red for a delete. It
+// carries its `data-action` (handled by one delegated click listener) and the
+// student id it applies to; a submit button carries neither.
+function studentButton(text, { action, studentId, danger = false, submit = false } = {}) {
+  const button = el(
+    'button',
+    danger ? 'student-action student-action--danger' : 'student-action',
+    text,
+  );
+  button.type = submit ? 'submit' : 'button';
+  if (action) button.dataset.action = action;
+  if (studentId !== undefined) button.dataset.studentId = String(studentId);
+  return button;
+}
+
+// The inline rename form shown in place of a student's name: a labelled name
+// field plus "Desa" and "Cancel·la". The whole form submits as one action and
+// carries the student id, so the submit handler knows which row was saved.
+function buildStudentEditForm(student) {
+  const form = document.createElement('form');
+  form.className = 'student-edit';
+  form.dataset.studentId = String(student.id);
+
+  const label = el('label', 'visually-hidden', 'Nom de l\'alumne');
+  const inputId = `edit-student-${student.id}`;
+  label.htmlFor = inputId;
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.id = inputId;
+  input.name = 'name';
+  input.value = student.name;
+  input.className = 'student-edit__input';
+  input.autocomplete = 'off';
+  input.required = true;
+
+  form.append(
+    label,
+    input,
+    studentButton('Desa', { submit: true }),
+    studentButton('Cancel·la', { action: 'cancel-edit' }),
+  );
+  return form;
+}
+
+// The name cell of a student row: the name and its actions ("Edita" and
+// "Esborra") on one line, with the group below; while that student is being
+// edited it shows the inline rename form instead.
+function buildStudentCell(student) {
+  const cell = document.createElement('th');
+  cell.scope = 'row';
+  cell.className = 'student-col';
+
+  if (editingStudentId === student.id) {
+    cell.append(buildStudentEditForm(student));
+  } else {
+    const head = el('div', 'student-col__head');
+    head.append(el('span', 'student-col__name', student.name));
+    head.append(studentButton('Edita', { action: 'edit-student', studentId: student.id }));
+    head.append(
+      studentButton('Esborra', { action: 'delete-student', studentId: student.id, danger: true }),
+    );
+    cell.append(head);
+  }
+
+  if (student.group) cell.append(el('span', 'student-col__group', student.group));
+  return cell;
+}
+
 // Build the whole grid table from the data object returned by the API.
 function buildGrid(data) {
   const { practices = [], students = [] } = data || {};
@@ -136,11 +220,7 @@ function buildGrid(data) {
   for (const student of students) {
     const row = document.createElement('tr');
 
-    const nameCell = document.createElement('th');
-    nameCell.scope = 'row';
-    nameCell.className = 'student-col';
-    nameCell.append(el('span', 'student-col__name', student.name));
-    if (student.group) nameCell.append(el('span', 'student-col__group', student.group));
+    const nameCell = buildStudentCell(student);
     row.append(nameCell);
 
     for (const practice of practices) {
@@ -275,9 +355,10 @@ async function handleSave(event) {
 
 // Ask for confirmation in the modal dialog, letting the caller await a boolean:
 // true only when "Confirma" was pressed. "Cancel·la" and Esc resolve false and
-// change nothing. The dialog is filled in with a plain text message (the
-// student and the practice, when known).
-function askConfirmation(message) {
+// change nothing. The title and the message are plain text filled in by the
+// caller (the title names the action, the message the affected student).
+function askConfirmation(title, message) {
+  confirmTitle.textContent = title;
   confirmMessage.textContent = message;
   return new Promise((resolve) => {
     let confirmed = false;
@@ -323,7 +404,7 @@ async function handleUndo(button) {
   const studentId = Number(button.dataset.studentId);
   const practiceId = Number(button.dataset.practiceId);
 
-  const confirmed = await askConfirmation(describeUndo(studentId, practiceId));
+  const confirmed = await askConfirmation('Esborrar la entrega?', describeUndo(studentId, practiceId));
   if (!confirmed) return;
 
   button.disabled = true;
@@ -362,18 +443,233 @@ async function handleUndo(button) {
   renderGrid(data, undefined, 'S\'ha esborrat l\'entrega');
 }
 
+// Show a message under the "Nou alumne" form, red when it reports a failure.
+function setStudentFormMessage(text, { error = false } = {}) {
+  studentFormMessage.textContent = text;
+  studentFormMessage.classList.toggle('form__message--error', error);
+}
+
+// The `error` message of a failed API response, or the given fallback when the
+// response carries none (or no JSON at all), so a failure is never left unshown.
+async function errorMessageFrom(response, fallback) {
+  try {
+    const body = await response.json();
+    if (body && typeof body.error === 'string' && body.error.length > 0) return body.error;
+  } catch {
+    // No JSON body: keep the fallback.
+  }
+  return fallback;
+}
+
+// The student with this id in the data currently shown, or undefined.
+function findCurrentStudent(studentId) {
+  const students = (currentData && currentData.students) || [];
+  return students.find((student) => student.id === studentId);
+}
+
+// Turn one student's name into an editable field (every other row stays as it
+// is) and put the focus in that field, so the rename works with the keyboard.
+function startEdit(studentId) {
+  editingStudentId = studentId;
+  renderGrid(currentData);
+  const input = document.getElementById(`edit-student-${studentId}`);
+  if (input) {
+    input.focus();
+    input.select();
+  }
+}
+
+// Leave the inline rename without changing anything.
+function cancelEdit() {
+  editingStudentId = null;
+  renderGrid(currentData);
+}
+
+// Save a renamed student with PUT /api/students/:id, then redraw the grid from
+// the server response (no reload). A failure keeps the grid visible and shows
+// the error message from the response, or a generic one when there is none.
+async function handleRename(event) {
+  const form = event.target;
+  if (!form || !form.classList.contains('student-edit')) return;
+  event.preventDefault();
+
+  const studentId = Number(form.dataset.studentId);
+  const name = form.querySelector('input[name="name"]').value;
+  const button = form.querySelector('button[type="submit"]');
+  if (button) button.disabled = true;
+
+  let response;
+  try {
+    response = await fetch(`/api/students/${studentId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify({ name }),
+    });
+  } catch {
+    editingStudentId = null;
+    renderGrid(currentData, 'No s\'han pogut desar els canvis');
+    return;
+  }
+
+  if (!response.ok) {
+    const message = await errorMessageFrom(response, 'No s\'han pogut desar els canvis');
+    editingStudentId = null;
+    renderGrid(currentData, message);
+    return;
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    editingStudentId = null;
+    renderGrid(currentData, 'No s\'han pogut desar els canvis');
+    return;
+  }
+
+  editingStudentId = null;
+  renderGrid(data, undefined, 'Canvis desats');
+}
+
+// The sentence of the delete confirmation, naming the student when known.
+function describeDelete(student) {
+  if (!student) return 'Aquest alumne i totes les seves entregues s\'esborraran definitivament.';
+  return `S'esborrarà ${student.name} i totes les seves entregues. Aquesta acció no es pot desfer.`;
+}
+
+// Delete a student (and, in the same cascade, their deliveries) once the
+// teacher confirms it, then redraw the grid from the server response.
+async function handleDelete(button) {
+  const studentId = Number(button.dataset.studentId);
+  const student = findCurrentStudent(studentId);
+
+  const confirmed = await askConfirmation('Esborrar l\'alumne?', describeDelete(student));
+  if (!confirmed) return;
+
+  button.disabled = true;
+
+  let response;
+  try {
+    response = await fetch(`/api/students/${studentId}`, { method: 'DELETE', cache: 'no-store' });
+  } catch {
+    renderGrid(currentData, 'No s\'han pogut desar els canvis');
+    return;
+  }
+
+  if (!response.ok) {
+    const message = await errorMessageFrom(response, 'No s\'han pogut desar els canvis');
+    renderGrid(currentData, message);
+    return;
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    renderGrid(currentData, 'No s\'han pogut desar els canvis');
+    return;
+  }
+
+  editingStudentId = null;
+  renderGrid(data, undefined, 'Alumne esborrat');
+}
+
+// Add the student typed in the "Nou alumne" form with POST /api/students, then
+// redraw the grid from the server response (no reload) so the new row appears.
+// A failure keeps the grid visible and shows the error under the form.
+async function handleAddStudent(event) {
+  event.preventDefault();
+
+  // A new attempt starts from a clean feedback line.
+  setStudentFormMessage('');
+
+  const button = studentForm.querySelector('button[type="submit"]');
+  if (button) button.disabled = true;
+
+  try {
+    const name = studentNameInput.value;
+    const group = studentGroupInput.value;
+
+    let response;
+    try {
+      response = await fetch('/api/students', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({ name, group }),
+      });
+    } catch {
+      setStudentFormMessage('No s\'han pogut desar els canvis', { error: true });
+      return;
+    }
+
+    if (!response.ok) {
+      const message = await errorMessageFrom(response, 'No s\'han pogut desar els canvis');
+      setStudentFormMessage(message, { error: true });
+      return;
+    }
+
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      setStudentFormMessage('No s\'han pogut desar els canvis', { error: true });
+      return;
+    }
+
+    // The student is added: clear the form and redraw the grid from the response.
+    studentForm.reset();
+    editingStudentId = null;
+    renderGrid(data);
+    setStudentFormMessage('Alumne afegit');
+    studentNameInput.focus();
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 // One delegated listener: a form submit bubbles to the grid section, so a cell
-// redrawn by a previous save keeps working without rebinding anything.
+// or a student row redrawn by a previous save keeps working without rebinding
+// anything.
 gridSection.addEventListener('submit', (event) => {
+  const form = event.target;
+  if (form && form.classList.contains('student-edit')) {
+    handleRename(event);
+    return;
+  }
   handleSave(event);
 });
 
-// One delegated listener for the "Esborra" buttons of the marked cells, which
+// One delegated listener for every action of the grid rows — the "Esborra" of a
+// marked cell and the "Edita", "Cancel·la" and "Esborra" of a student — which
 // also survives every redraw of the grid.
 gridSection.addEventListener('click', (event) => {
-  const button = event.target.closest && event.target.closest('button.cell__undo');
-  if (!button) return;
-  handleUndo(button);
+  if (!event.target.closest) return;
+
+  const undo = event.target.closest('button.cell__undo');
+  if (undo) {
+    handleUndo(undo);
+    return;
+  }
+
+  const edit = event.target.closest('button[data-action="edit-student"]');
+  if (edit) {
+    startEdit(Number(edit.dataset.studentId));
+    return;
+  }
+
+  const cancel = event.target.closest('button[data-action="cancel-edit"]');
+  if (cancel) {
+    cancelEdit();
+    return;
+  }
+
+  const remove = event.target.closest('button[data-action="delete-student"]');
+  if (remove) handleDelete(remove);
 });
+
+// The "Nou alumne" form at the bottom of the page.
+studentForm.addEventListener('submit', handleAddStudent);
 
 loadGrid();

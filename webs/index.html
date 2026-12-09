@@ -17,14 +17,33 @@
       <h2 class="section-title">Lliuraments</h2>
       <p class="grid__status" role="status">Carregant…</p>
     </section>
+
+    <!-- Adding a student. The table comes first and the forms for new entries
+         sit last, at the bottom of the page. -->
+    <section id="students" class="card">
+      <h2 class="section-title">Nou alumne</h2>
+      <form id="student-form" class="form">
+        <div class="form__field">
+          <label for="student-name">Nom</label>
+          <input id="student-name" name="name" type="text" autocomplete="off" required>
+        </div>
+        <div class="form__field">
+          <label for="student-group">Grup</label>
+          <input id="student-group" name="group" type="text" autocomplete="off">
+        </div>
+        <button type="submit" class="form__submit">Afegeix</button>
+      </form>
+      <p id="student-form-message" class="form__message" role="status"></p>
+    </section>
   </main>
 
   <footer class="app-footer">
     <p>Lliuraments · dades de demostració</p>
   </footer>
 
-  <!-- Confirmation dialog for undoing a delivery. It is opened modally from the
-       page code, which also fills in the message and reads back the choice. -->
+  <!-- Confirmation dialog shared by the destructive actions (undo a delivery,
+       delete a student). It is opened modally from the page code, which fills
+       in the title and the message and reads back the choice. -->
   <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
     <h2 id="confirm-dialog-title" class="dialog__title">Esborrar la entrega?</h2>
     <p id="confirm-dialog-message" class="dialog__message"></p>
