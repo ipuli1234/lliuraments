@@ -23,6 +23,17 @@
     <p>Lliuraments · dades de demostració</p>
   </footer>
 
+  <!-- Confirmation dialog for undoing a delivery. It is opened modally from the
+       page code, which also fills in the message and reads back the choice. -->
+  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
+    <h2 id="confirm-dialog-title" class="dialog__title">Esborrar la entrega?</h2>
+    <p id="confirm-dialog-message" class="dialog__message"></p>
+    <div class="dialog__actions">
+      <button type="button" class="dialog__button" data-choice="cancel">Cancel·la</button>
+      <button type="button" class="dialog__button dialog__button--confirm" data-choice="confirm">Confirma</button>
+    </div>
+  </dialog>
+
   <script type="module" src="./main.js"></script>
 </body>
 </html>

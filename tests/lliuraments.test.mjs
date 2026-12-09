@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cellStatus, markDelivery, renderCellText } from '../webs/lliuraments.js';
+import { cellStatus, markDelivery, renderCellText, undoDelivery } from '../webs/lliuraments.js';
 
 // A data object shaped like GET /api/data: practices carry the dueDate that
 // cellStatus compares each delivery date against.
@@ -119,4 +119,50 @@ test('markDelivery throws Error("400") for a missing or invalid date', () => {
       `expected Error("400") for date ${JSON.stringify(date)}`,
     );
   }
+});
+
+// --- undoDelivery -----------------------------------------------------------
+
+test('undoDelivery removes the delivery and the cell goes back to "pending"', () => {
+  const result = undoDelivery(data, 1, 2);
+  assert.equal(cellStatus(result, 1, 2), 'pending');
+  assert.equal(result.deliveries.length, 2);
+  assert.equal(
+    result.deliveries.some((delivery) => delivery.studentId === 1 && delivery.practiceId === 2),
+    false,
+    'the undone delivery is gone',
+  );
+
+  // The other deliveries of the same student are still there.
+  assert.equal(cellStatus(result, 1, 1), 'on-time');
+  assert.equal(cellStatus(result, 1, 4), 'on-time');
+});
+
+test('undoDelivery returns a new object and never modifies its input', () => {
+  const before = structuredClone(data);
+  const result = undoDelivery(data, 1, 1);
+
+  // The input object and its deliveries array are untouched.
+  assert.deepEqual(data, before);
+  assert.equal(data.deliveries.length, 3);
+  assert.equal(cellStatus(data, 1, 1), 'on-time');
+
+  // The result is a fresh object with a fresh deliveries array.
+  assert.notEqual(result, data);
+  assert.notEqual(result.deliveries, data.deliveries);
+  assert.equal(result.deliveries.length, 2);
+});
+
+test('undoDelivery throws Error("404") for an unknown student, an unknown practice or an empty cell', () => {
+  assert.equal(thrownMessage(() => undoDelivery(data, 99, 1)), '404'); // unknown student
+  assert.equal(thrownMessage(() => undoDelivery(data, 1, 99)), '404'); // unknown practice
+  assert.equal(thrownMessage(() => undoDelivery(data, 1, 3)), '404'); // cell with no delivery
+});
+
+test('undoDelivery leaves cellStatus and renderCellText untouched for the other cells', () => {
+  const result = undoDelivery(data, 1, 4);
+  assert.equal(cellStatus(result, 1, 2), 'late');
+  assert.equal(cellStatus(result, 1, 3), 'pending');
+  assert.equal(renderCellText(cellStatus(result, 1, 2)), 'Tard');
+  assert.equal(renderCellText(cellStatus(result, 1, 4)), 'Pendent');
 });

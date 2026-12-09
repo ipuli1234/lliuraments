@@ -182,3 +182,71 @@ test('POST /api/deliveries answers 404 for an unknown id and 409 for a marked ce
 
   assert.equal(await readFile(tempDataFile, 'utf8'), before, 'a rejected request writes nothing');
 });
+
+// --- DELETE /api/deliveries/:studentId/:practiceId -------------------------
+
+// Restore the known fixture first: these tests must not depend on the deliveries
+// earlier tests added to the temporary file.
+async function resetDataFile() {
+  await writeFile(tempDataFile, JSON.stringify(FIXTURE), 'utf8');
+}
+
+function deleteDelivery(studentId, practiceId) {
+  return fetch(`${baseUrl}/api/deliveries/${studentId}/${practiceId}`, {
+    method: 'DELETE',
+    cache: 'no-store',
+  });
+}
+
+test('DELETE /api/deliveries/:studentId/:practiceId answers 200 with the full updated object and persists the removal', async () => {
+  await resetDataFile();
+
+  // (1, 1) is marked in the fixture, (2, 1) as well.
+  const response = await deleteDelivery(1, 1);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /application\/json/);
+
+  const body = await response.json();
+  assert.ok(Array.isArray(body.practices));
+  assert.ok(Array.isArray(body.students));
+  assert.ok(Array.isArray(body.deliveries));
+  assert.equal(
+    hasDelivery(body.deliveries, 1, 1, '2026-10-14'),
+    false,
+    'the undone delivery is gone from the response',
+  );
+
+  // The removal is persisted to the temporary data file, which now matches the
+  // response object exactly.
+  const persisted = JSON.parse(await readFile(tempDataFile, 'utf8'));
+  assert.deepEqual(persisted, body);
+  assert.equal(hasDelivery(persisted.deliveries, 1, 1, '2026-10-14'), false);
+  // The other delivery is untouched.
+  assert.ok(hasDelivery(body.deliveries, 2, 1, '2026-10-21'));
+  assert.equal(body.deliveries.length, 1);
+});
+
+test('DELETE /api/deliveries/:studentId/:practiceId answers 404 for an unknown pair or an empty cell and writes nothing', async () => {
+  await resetDataFile();
+  const before = await readFile(tempDataFile, 'utf8');
+
+  const rejected = [
+    [99, 1], // unknown student
+    [1, 99], // unknown practice
+    [1, 2], // known pair, but the cell has no delivery
+  ];
+  for (const [studentId, practiceId] of rejected) {
+    const response = await deleteDelivery(studentId, practiceId);
+    assert.equal(response.status, 404, `404 expected for (${studentId}, ${practiceId})`);
+    assert.match(response.headers.get('content-type'), /application\/json/);
+    const body = await response.json();
+    assert.equal(typeof body.error, 'string');
+    assert.ok(body.error.length > 0);
+  }
+
+  assert.equal(
+    await readFile(tempDataFile, 'utf8'),
+    before,
+    'a rejected undo writes nothing',
+  );
+});

@@ -1,13 +1,14 @@
 // HTTP server for the "Lliuraments" app. Node built-in modules only.
 // Serves the static files from webs/ and a JSON API under /api: a read-only
-// GET /api/data and a write POST /api/deliveries that persists a delivery.
+// GET /api/data, a POST /api/deliveries that persists a delivery and a
+// DELETE /api/deliveries/:studentId/:practiceId that removes one.
 
 import { createServer as createHttpServer } from 'node:http';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, normalize, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { cellStatus, markDelivery, renderCellText } from './webs/lliuraments.js';
+import { cellStatus, markDelivery, renderCellText, undoDelivery } from './webs/lliuraments.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = join(HERE, 'webs');
@@ -175,6 +176,46 @@ export function createRequestHandler(dataFile = DEFAULT_DATA_FILE) {
         await writeDataFile(dataFile, updated);
       } catch {
         sendJson(res, 500, { error: 'No s\'ha pogut desar la entrega' });
+        return;
+      }
+
+      sendJson(res, 200, updated);
+      return;
+    }
+
+    // Undo a delivery: remove it, persist the result and answer with the full
+    // updated data object. The ids are the numeric ids used in the data file.
+    const undoMatch = /^\/api\/deliveries\/([^/]+)\/([^/]+)$/.exec(pathname);
+    if (undoMatch && req.method === 'DELETE') {
+      const studentId = Number(undoMatch[1]);
+      const practiceId = Number(undoMatch[2]);
+
+      let data;
+      try {
+        data = JSON.parse(await readFile(dataFile, 'utf8'));
+      } catch {
+        sendJson(res, 500, { error: 'No s\'han pogut carregar les dades' });
+        return;
+      }
+
+      // Reuse the shared logic: it throws Error("404") when the student, the
+      // practice or the delivery does not exist, and a 404 never writes.
+      let updated;
+      try {
+        updated = undoDelivery(data, studentId, practiceId);
+      } catch (error) {
+        if (error.message === '404') {
+          sendJson(res, 404, { error: 'Alumne, pràctica o entrega desconeguts' });
+        } else {
+          sendJson(res, 500, { error: 'No s\'ha pogut esborrar l\'entrega' });
+        }
+        return;
+      }
+
+      try {
+        await writeDataFile(dataFile, updated);
+      } catch {
+        sendJson(res, 500, { error: 'No s\'ha pogut esborrar l\'entrega' });
         return;
       }
 

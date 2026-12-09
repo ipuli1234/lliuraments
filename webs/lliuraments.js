@@ -107,3 +107,32 @@ export function markDelivery(data, studentId, practiceId, date) {
     deliveries: [...deliveries, { studentId, practiceId, date }],
   };
 }
+
+// A NEW data object with the delivery for the (studentId, practiceId) cell
+// removed. The input object is never modified: the result is a fresh object
+// with a fresh deliveries array. Throws an Error whose message is the HTTP
+// status the API should answer:
+//   "404" when studentId or practiceId is not present in the data, or when that
+//         cell has no delivery to undo
+// Shared by the browser page and server.js so both agree on what is valid.
+export function undoDelivery(data, studentId, practiceId) {
+  const students = (data && data.students) || [];
+  const practices = (data && data.practices) || [];
+  const deliveries = (data && data.deliveries) || [];
+
+  const student = students.find((entry) => entry.id === studentId);
+  const practice = practices.find((entry) => entry.id === practiceId);
+  if (!student || !practice) throw new Error('404');
+
+  // Remove only the first matching delivery, the same one findDelivery
+  // resolves for that cell.
+  const index = deliveries.findIndex(
+    (delivery) => delivery.studentId === studentId && delivery.practiceId === practiceId,
+  );
+  if (index === -1) throw new Error('404');
+
+  return {
+    ...data,
+    deliveries: [...deliveries.slice(0, index), ...deliveries.slice(index + 1)],
+  };
+}
