@@ -1,16 +1,17 @@
 # AGENTS.md — OpenCode harness for "Lliuraments"
 
-This file documents the OpenCode harness of this repository: the agents in `.agents/agents/`, the command in `.agents/commands/`, the skills in `.agents/skills/`, and how they work together. `.opencode/` is a symlink to `.agents/`; always write to `.agents/`, never to `.opencode/`.
+This file documents the OpenCode harness of this repository: the agents in `.agents/agents/`, the commands in `.agents/commands/`, the skills in `.agents/skills/`, the root `opencode.json`, and how they work together. `.opencode/` is a symlink to `.agents/`; always write to `.agents/`, never to `.opencode/`.
 
 ## How the task flow is triggered
 
-The task workflow described below runs **only** when the user runs the `/next-task` command or explicitly asks to continue task-driven development. For ordinary prompts — greetings, questions, debugging help, one-off fixes — answer normally and **do not touch the "## Tasks" section of PLAN.md**.
+The task workflow described below runs **only** when the user runs the `/next-task` or `/run-tasks` command, or explicitly asks to continue task-driven development. For ordinary prompts — greetings, questions, debugging help, one-off fixes — answer normally and **do not touch the "## Tasks" section of PLAN.md**.
 
 ## Task tracking (Spec Driven Development)
 
-- Each task is a Markdown file in `tasks/`, one file per task, with its acceptance criteria (`## Acceptance criteria`: exactly four criteria, in order — API, logic, page, tests) and its test list (`## Tests`) inside. `tests/AGENTS.md` documents the shared test rules and is loaded when working in `tests/`.
+- Each task is a Markdown file in `tasks/`, one file per task, with its acceptance criteria (`## Acceptance criteria`: exactly four criteria, in order — server, logic, page, tests) and its test list (`## Tests`) inside. `tests/AGENTS.md` documents the shared test rules and is loaded when working in `tests/`.
 - The `## Tasks` section of `PLAN.md` is the **single source of truth** for task order and status. Statuses: `N:[backlog]`, `N:[ready]`, `N:[in progress]`, `N:[in review]` and `N:[done]`.
 - `/next-task` (`.agents/commands/next-task.md`) picks the highest-priority `N:[ready]` task (lowest N), implements that one task only, validates every acceptance criterion, marks the task done only when all of them pass and the full test suite passes, and makes one commit `"TXX: <title>"`. If validation fails, the task goes back to `N:[ready]` with the reason written under it, and nothing is committed.
+- `/run-tasks` (`.agents/commands/run-tasks.md`) runs the `/next-task` workflow in a loop, one task per cycle, re-reading `PLAN.md` before and after each cycle. It stops when no `N:[ready]` task is left, as soon as a cycle fails, or after the number of completed tasks given as its argument (10 by default), and ends with a summary of the tasks done, the failure (if any) and what is left.
 
 ## Agents (`.agents/agents/`)
 
@@ -30,6 +31,7 @@ The task workflow described below runs **only** when the user runs the `/next-ta
 - `data/lliuraments.json` — the data file. The page reads it only through `GET /api/data` (`fetch` with `cache: "no-store"`) and writes through the API.
 - `tests/` — `lliuraments.test.mjs` (unit tests for the pure logic) and `api.test.mjs` (HTTP tests).
 - `package.json` — `"type": "module"`, scripts `npm test` (`node --test`) and `npm start` (`node server.js`), zero dependencies.
+- `opencode.json` (repo root) — the OpenCode configuration: it sets `build` as the default agent and asks for confirmation before any `git push`.
 
 The app runs with `npm start` and opens at http://localhost:3000. The server serves the static files from `webs/` and a JSON API under `/api`.
 

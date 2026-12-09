@@ -1,24 +1,98 @@
 {
   "practices": [
-    { "id": 1, "title": "Xifres significatives", "dueDate": "2026-10-15" },
-    { "id": 2, "title": "Titració àcid-base", "dueDate": "2026-11-10" },
-    { "id": 3, "title": "Moviment parabòlic", "dueDate": "2026-12-12" }
+    {
+      "id": 1,
+      "title": "Xifres significatives",
+      "dueDate": "2026-10-15"
+    },
+    {
+      "id": 2,
+      "title": "Titració àcid-base",
+      "dueDate": "2026-11-10"
+    },
+    {
+      "id": 3,
+      "title": "Moviment parabòlic",
+      "dueDate": "2026-12-12"
+    },
+    {
+      "id": 4,
+      "title": "Instal·lació de Docker",
+      "dueDate": "2026-12-17"
+    }
   ],
   "students": [
-    { "id": 1, "name": "Anna Puig", "group": "1r BAT A" },
-    { "id": 2, "name": "Marc Ferrer", "group": "1r BAT A" },
-    { "id": 3, "name": "Laia Vidal", "group": "1r BAT A" },
-    { "id": 4, "name": "Jordi Camps", "group": "1r BAT B" },
-    { "id": 5, "name": "Núria Serrat", "group": "1r BAT B" }
+    {
+      "id": 1,
+      "name": "Anna Puig",
+      "group": "1r BAT A"
+    },
+    {
+      "id": 2,
+      "name": "Marc Ferrer",
+      "group": "1r BAT A"
+    },
+    {
+      "id": 3,
+      "name": "Laia Vidal",
+      "group": "1r BAT A"
+    },
+    {
+      "id": 4,
+      "name": "Jordi Camps",
+      "group": "1r BAT B"
+    },
+    {
+      "id": 5,
+      "name": "Núria Serrat",
+      "group": "1r BAT B"
+    },
+    {
+      "id": 6,
+      "name": "Isaac Pulí",
+      "group": "2SMX"
+    }
   ],
   "deliveries": [
-    { "studentId": 1, "practiceId": 1, "date": "2026-12-04" },
-    { "studentId": 1, "practiceId": 2, "date": "2026-11-12" },
-    { "studentId": 2, "practiceId": 1, "date": "2026-10-21" },
-    { "studentId": 2, "practiceId": 2, "date": "2026-11-10" },
-    { "studentId": 3, "practiceId": 1, "date": "2026-10-15" },
-    { "studentId": 3, "practiceId": 3, "date": "2026-11-25" },
-    { "studentId": 4, "practiceId": 2, "date": "2026-11-18" },
-    { "studentId": 5, "practiceId": 1, "date": "2026-10-08" }
+    {
+      "studentId": 1,
+      "practiceId": 1,
+      "date": "2026-12-04"
+    },
+    {
+      "studentId": 1,
+      "practiceId": 2,
+      "date": "2026-11-12"
+    },
+    {
+      "studentId": 2,
+      "practiceId": 1,
+      "date": "2026-10-21"
+    },
+    {
+      "studentId": 2,
+      "practiceId": 2,
+      "date": "2026-11-10"
+    },
+    {
+      "studentId": 3,
+      "practiceId": 3,
+      "date": "2026-11-25"
+    },
+    {
+      "studentId": 4,
+      "practiceId": 2,
+      "date": "2026-11-18"
+    },
+    {
+      "studentId": 5,
+      "practiceId": 1,
+      "date": "2026-10-08"
+    },
+    {
+      "studentId": 4,
+      "practiceId": 1,
+      "date": "2026-12-09"
+    }
   ]
 }
