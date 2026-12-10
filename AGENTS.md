@@ -31,9 +31,15 @@ The task workflow described below runs **only** when the user runs the `/next-ta
 - `data/lliuraments.json` — the data file. The page reads it only through `GET /api/data` (`fetch` with `cache: "no-store"`) and writes through the API.
 - `tests/` — `lliuraments.test.mjs` (unit tests for the pure logic) and `api.test.mjs` (HTTP tests).
 - `package.json` — `"type": "module"`, scripts `npm test` (`node --test`) and `npm start` (`node server.js`), zero dependencies.
+- `cli/` — a separate, dependency-free Node.js 20+ command-line program that answers questions about the Lliuraments data through function calling. It does not use the web server and is not covered by `npm test`; it never modifies `webs/`, `tests/`, `.agents/` or the root `package.json`.
+  - `cli/src/app.js` — the entry point (`npm start`): `loadEnvSettings()` reads `cli/settings.env` into `process.env`, then a single function-calling loop (at most five model calls) sends the user question and prints `FINAL MODEL RESPONSE`.
+  - `cli/src/llm.js` — `callModel(messages)`: posts to `OPENAI_BASE_URL` (an OpenAI-compatible chat completions endpoint) with `OPENAI_MODEL`, `TEMPERATURE`, `MAX_TOKENS` and `TOOL_DEFINITIONS`, and returns the assistant message.
+  - `cli/src/tools.js` — read-only tools over `../data/lliuraments.json`: `get_student_by_name`, `get_student_summary` and `get_pending_practices`, also exported as `TOOLS`, plus `TOOL_DEFINITIONS`.
+  - `cli/settings.env` — the model configuration, ignored by git through the `*.env` rule in `.gitignore`; `cli/settings.env.example` is the committed template with the same variables and an empty `OPENAI_API_KEY`.
+  - `cli/README.md` — how to run the CLI and ask a question.
 - `opencode.json` (repo root) — the OpenCode configuration: it sets `build` as the default agent and asks for confirmation before any `git push`.
 
-The app runs with `npm start` and opens at http://localhost:3000. The server serves the static files from `webs/` and a JSON API under `/api`.
+The web app runs from the repository root with `npm start` and opens at http://localhost:3000. The server serves the static files from `webs/` and a JSON API under `/api`. The separate CLI runs from `cli/` with `npm start -- "question"`.
 
 ## Validation
 
@@ -41,10 +47,11 @@ The app runs with `npm start` and opens at http://localhost:3000. The server ser
 - The `## Tests` section of a task file names the unit tests (for the task's pure functions) and the API tests (for its routes) that must exist and pass before the task can be marked done.
 - A task is done only if **all** tests pass, not only the new ones, and every acceptance criterion passes.
 - Tests must not modify `data/lliuraments.json`: `tests/api.test.mjs` starts `createServer` on port 0 against a temporary copy of the data, makes requests with `fetch`, and closes the server afterwards.
-- Nobody runs `npm start`: it never exits. The reviewer includes the `npm test` output in its report.
+- Nobody runs the web app's `npm start`: it never exits. The reviewer includes the `npm test` output in its report.
+- `npm test` covers only `server.js`, `webs/` and `data/`. The separate `cli/` program has no tests and is checked by running it, for example `cd cli` and `npm start -- "An example question"`, with `cli/settings.env` configured.
 
 ## Language
 
 - Always written in English, even when the user writes in Catalan: the whole harness (agents, commands, skills and this AGENTS.md), code, comments, file and function and variable names, JSON keys, PLAN.md, the task files in `tasks/`, and commit messages.
-- Written in Catalan: only the text the user sees on the web (page labels and messages) and `README.md`.
+- Written in Catalan: only the text the user sees on the web (page labels and messages) and the root `README.md`.
 - Answer the user in the user's own language.
