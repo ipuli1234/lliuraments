@@ -1,6 +1,6 @@
 # AGENTS.md — OpenCode harness for "Lliuraments"
 
-This file documents the OpenCode harness of this repository: the agents in `.agents/agents/`, the commands in `.agents/commands/`, the skills in `.agents/skills/`, the root `opencode.json`, and how they work together. `.opencode/` is a symlink to `.agents/`; always write to `.agents/`, never to `.opencode/`.
+This file documents the OpenCode harness of this repository: the agents in `.agents/agents/`, the commands in `.agents/commands/`, the skills in `.agents/skills/`, the local MCP server in `.agents/mcp/deliveries/`, the root `opencode.json`, and how they work together. `.opencode/` is a symlink to `.agents/`; always write to `.agents/`, never to `.opencode/`.
 
 ## How the task flow is triggered
 
@@ -37,7 +37,12 @@ The task workflow described below runs **only** when the user runs the `/next-ta
   - `cli/src/tools.js` — read-only tools over `../data/lliuraments.json`: `get_student_by_name`, `get_student_summary` and `get_pending_practices`, also exported as `TOOLS`, plus `TOOL_DEFINITIONS`.
   - `cli/settings.env` — the model configuration, ignored by git through the `*.env` rule in `.gitignore`; `cli/settings.env.example` is the committed template with the same variables and an empty `OPENAI_API_KEY`.
   - `cli/README.md` — how to run the CLI and ask a question.
-- `opencode.json` (repo root) — the OpenCode configuration: it sets `build` as the default agent and asks for confirmation before any `git push`.
+- `.agents/mcp/deliveries/` — a local MCP server named `deliveries` (Node.js ES modules; the only dependencies are the official `@modelcontextprotocol/sdk` and `zod`). Registered in `opencode.json`, it exposes three tools over `data/lliuraments.json`: `list_pending` (optional `group`), `add_delivery` (`studentId`, `practiceId`, `date` in `YYYY-MM-DD`) and `remove_delivery` (`studentId`, `practiceId`). It keeps the data structure unchanged, saves the file as JSON with 2-space indentation, and resolves the data file path from `server.js` (`import.meta.url`), not the current directory. The pure logic (`listPending`, `addDelivery`, `removeDelivery`, `isValidDate`, `serializeData`) is exported and tested in `server.test.js` with `node:test` and `node:assert`;
+  - `package.json` — ES modules, `"test": "node --test"`, dependencies `@modelcontextprotocol/sdk` and `zod`.
+  - `server.js` — the MCP server; `add_delivery` and `remove_delivery` return clear errors without saving when validation fails.
+  - `server.test.js` — tests for the exported pure functions using sample data inside the test file; it never reads or modifies `data/lliuraments.json`.
+  - `README.md` — how the server works, its tools, tests and OpenCode registration.
+- `opencode.json` (repo root) — the OpenCode configuration: it sets `build` as the default agent, asks for confirmation before any `git push`, and registers the local MCP server `deliveries` under `mcp.servers` with the command `["node", ".agents/mcp/deliveries/server.js"]`.
 
 The web app runs from the repository root with `npm start` and opens at http://localhost:3000. The server serves the static files from `webs/` and a JSON API under `/api`. The separate CLI runs from `cli/` with `npm start -- "question"`.
 
@@ -49,9 +54,15 @@ The web app runs from the repository root with `npm start` and opens at http://l
 - Tests must not modify `data/lliuraments.json`: `tests/api.test.mjs` starts `createServer` on port 0 against a temporary copy of the data, makes requests with `fetch`, and closes the server afterwards.
 - Nobody runs the web app's `npm start`: it never exits. The reviewer includes the `npm test` output in its report.
 - `npm test` covers only `server.js`, `webs/` and `data/`. The separate `cli/` program has no tests and is checked by running it, for example `cd cli` and `npm start -- "An example question"`, with `cli/settings.env` configured.
+- The deliveries MCP server is not covered by the root `npm test`; run its tests with `npm --prefix .agents/mcp/deliveries test` (and install its dependencies with `npm --prefix .agents/mcp/deliveries install`). Its tests use sample data inside `server.test.js` and must never read or modify `data/lliuraments.json`.
 
 ## Language
 
 - Always written in English, even when the user writes in Catalan: the whole harness (agents, commands, skills and this AGENTS.md), code, comments, file and function and variable names, JSON keys, PLAN.md, the task files in `tasks/`, and commit messages.
 - Written in Catalan: only the text the user sees on the web (page labels and messages) and the root `README.md`.
 - Answer the user in the user's own language.
+
+# MCPs
+- GitHub MCP: configured globally; the token is read from ~/.secrets/github_token. Never write the token in any file.
+- Playwright MCP: available to inspect, debug and interact with websites.
+- deliveries MCP: project-local server in `.agents/mcp/deliveries/`, registered in `opencode.json`, so agents can query pending deliveries and add or remove deliveries in `data/lliuraments.json` without editing the file by hand.
