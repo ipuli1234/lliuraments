@@ -15,7 +15,15 @@
   <main>
     <section id="grid" class="card" aria-busy="true" aria-live="polite">
       <h2 class="section-title">Lliuraments</h2>
-      <p class="grid__status" role="status">Carregant…</p>
+      <!-- The name filter stays outside the redrawn grid area so typing keeps
+           the focus and the text while the matching rows are drawn. -->
+      <div class="grid__filter">
+        <label for="student-filter">Filtra per nom</label>
+        <input id="student-filter" name="filter" type="search" autocomplete="off">
+      </div>
+      <div id="grid-body">
+        <p class="grid__status" role="status">Carregant…</p>
+      </div>
     </section>
 
     <!-- Adding a student. The table comes first and the forms for new entries

@@ -7,6 +7,7 @@ import {
   cellStatus,
   deletePractice,
   deleteStudent,
+  filterStudents,
   markDelivery,
   practiceStats,
   renamePractice,
@@ -556,4 +557,56 @@ test('practiceStats never modifies its input', () => {
 
 test('practiceStats of an unknown practice answers zeros without throwing', () => {
   assert.deepEqual(practiceStats(data, 99, '2026-10-10'), { percentage: 0, daysRemaining: 0 });
+});
+
+// --- filterStudents ---------------------------------------------------------
+
+const studentList = [
+  { id: 1, name: 'Anna Puig', group: '1r BAT A' },
+  { id: 2, name: 'Bernat Soler', group: '1r BAT B' },
+  { id: 3, name: 'Laia Ferrer', group: '1r BAT A' },
+  { id: 4, name: 'Marc Vilà', group: '1r BAT B' },
+];
+
+test('filterStudents matches a case-insensitive substring of the name', () => {
+  assert.deepEqual(filterStudents(studentList, 'anna'), [studentList[0]]);
+  assert.deepEqual(filterStudents(studentList, 'PUIG'), [studentList[0]]);
+  // A substring in the middle of the name also matches.
+  assert.deepEqual(filterStudents(studentList, 'errer'), [studentList[2]]);
+});
+
+test('filterStudents ignores surrounding spaces in the query', () => {
+  assert.deepEqual(filterStudents(studentList, '  anna  '), [studentList[0]]);
+});
+
+test('filterStudents preserves the original order of the matches', () => {
+  assert.deepEqual(filterStudents(studentList, 'r'), [
+    studentList[1],
+    studentList[2],
+    studentList[3],
+  ]);
+});
+
+test('filterStudents returns every student in order for an empty or whitespace-only query', () => {
+  for (const query of [undefined, null, '', '   ', ' \t\n ']) {
+    const result = filterStudents(studentList, query);
+    assert.deepEqual(result, studentList);
+    assert.notEqual(result, studentList, 'the result is a new array');
+  }
+});
+
+test('filterStudents returns an empty array when no student matches', () => {
+  assert.deepEqual(filterStudents(studentList, 'zzz'), []);
+});
+
+test('filterStudents never modifies its input array or the student objects', () => {
+  const students = structuredClone(studentList);
+  const before = structuredClone(students);
+
+  filterStudents(students, 'anna');
+  filterStudents(students, '');
+  filterStudents(students, 'zzz');
+
+  assert.deepEqual(students, before);
+  assert.deepEqual(students[0], studentList[0]);
 });

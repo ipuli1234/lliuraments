@@ -335,3 +335,18 @@ export function deletePractice(data, id) {
     deliveries: deliveries.filter((delivery) => delivery.practiceId !== id),
   };
 }
+
+// A NEW array with the students whose `name` contains `query` as a substring,
+// compared case-insensitively after trimming `query`, in their original order.
+// A missing, empty or whitespace-only query returns every student in the
+// original order; no match returns an empty array. The input array and its
+// student objects are never modified. Used by the page to filter the grid rows.
+export function filterStudents(students, query) {
+  const list = Array.isArray(students) ? students : [];
+  const needle = typeof query === 'string' ? query.trim().toLowerCase() : '';
+  if (needle === '') return [...list];
+
+  return list.filter((student) =>
+    String((student && student.name) || '').toLowerCase().includes(needle),
+  );
+}

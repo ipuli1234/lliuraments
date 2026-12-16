@@ -9,13 +9,28 @@
 // /api/students, and each practice column header offers "Edita" (an inline edit
 // saved with PUT /api/practices/:id) and "Esborra" (a confirmed DELETE
 // /api/practices/:id), with a form at the bottom that adds a practice with POST
-// /api/practices. Every redraw uses the data object the server answers. All
-// dynamic text is inserted with textContent (never innerHTML) so data can never
-// inject markup.
+// /api/practices. The "Filtra per nom" field filters the loaded rows in the
+// browser with no request. Every redraw uses the data object the server
+// answers. All dynamic text is inserted with textContent (never innerHTML) so
+// data can never inject markup.
 
-import { cellStatus, practiceStats, renderCellText, studentTotals } from './lliuraments.js';
+import {
+  cellStatus,
+  filterStudents,
+  practiceStats,
+  renderCellText,
+  studentTotals,
+} from './lliuraments.js';
 
 const gridSection = document.getElementById('grid');
+
+// The part of the grid section that is redrawn (the filter field above it is
+// static, so it never loses focus or its text).
+const gridBody = document.getElementById('grid-body');
+
+// The "Filtra per nom" field: filters the loaded rows in the browser, with no
+// reload and no request.
+const filterInput = document.getElementById('student-filter');
 
 // The confirmation dialog, its title, its message line and its two buttons (see
 // index.html). It is opened with showModal() so the browser traps the focus
@@ -326,13 +341,19 @@ function buildPracticeHeader(data, practice) {
   return th;
 }
 
-// Build the whole grid table from the data object returned by the API.
-function buildGrid(data) {
+// Build the whole grid table from the data object returned by the API,
+// showing only the student rows that match `query`. The practice headers, their
+// statistics and each row's totals are still derived from the whole data
+// object, so the filter only hides rows.
+function buildGrid(data, query = '') {
   const { practices = [], students = [] } = data || {};
 
   // Without students or practices there is nothing to draw: say so instead of
   // leaving an empty area where the grid should be.
   if (practices.length === 0 || students.length === 0) return null;
+
+  const visibleStudents = filterStudents(students, query);
+  if (visibleStudents.length === 0) return null;
 
   const scroll = el('div', 'grid-scroll');
   const table = el('table', 'grid');
@@ -357,7 +378,7 @@ function buildGrid(data) {
   table.append(thead);
 
   const tbody = document.createElement('tbody');
-  for (const student of students) {
+  for (const student of visibleStudents) {
     const row = document.createElement('tr');
 
     const nameCell = buildStudentCell(student);
@@ -391,7 +412,7 @@ function statusMessage(text, { error = false } = {}) {
 
 // Replace the grid area with a single message (loading, empty or error state).
 function showMessage(text, options) {
-  gridSection.replaceChildren(statusMessage(text, options));
+  gridBody.replaceChildren(statusMessage(text, options));
 }
 
 // A message-only state that also marks the section as no longer busy.
@@ -400,12 +421,14 @@ function showStatus(text) {
   showMessage(text);
 }
 
-// Redraw the grid from a data object. When `error` is a non-empty string the
-// grid stays visible and the message sits above it, so a failed request never
-// blanks the page; `notice` is a neutral confirmation shown in the same place.
+// Redraw the grid from a data object, reapplying the filter text currently in
+// the field. When `error` is a non-empty string the grid stays visible and the
+// message sits above it, so a failed request never blanks the page; `notice` is
+// a neutral confirmation shown in the same place.
 function renderGrid(data, error, notice) {
   currentData = data;
-  const grid = buildGrid(data);
+  const query = filterInput.value;
+  const grid = buildGrid(data, query);
   gridSection.setAttribute('aria-busy', 'false');
   const feedback = error
     ? statusMessage(error, { error: true })
@@ -413,10 +436,23 @@ function renderGrid(data, error, notice) {
       ? statusMessage(notice)
       : null;
   if (grid) {
-    gridSection.replaceChildren(...(feedback ? [feedback, grid] : [grid]));
-  } else {
-    showStatus('No hi ha dades per mostrar');
+    gridBody.replaceChildren(...(feedback ? [feedback, grid] : [grid]));
+    return;
   }
+
+  // No table: either there is nothing to show at all, or the filter has hidden
+  // every student. Say which one in a clear message.
+  const practices = (data && data.practices) || [];
+  const students = (data && data.students) || [];
+  const noMatches =
+    practices.length > 0 &&
+    students.length > 0 &&
+    query.trim() !== '' &&
+    filterStudents(students, query).length === 0;
+  const message = statusMessage(
+    noMatches ? 'Cap alumne coincideix amb el filtre' : 'No hi ha dades per mostrar',
+  );
+  gridBody.replaceChildren(...(feedback ? [feedback, message] : [message]));
 }
 
 async function loadGrid() {
@@ -1015,5 +1051,13 @@ studentForm.addEventListener('submit', handleAddStudent);
 
 // The "Nova pràctica" form at the bottom of the page.
 practiceForm.addEventListener('submit', handleAddPractice);
+
+// Typing in "Filtra per nom" redraws the rows from the data already loaded, with
+// no reload and no request. The field is outside the redrawn area, so it keeps
+// the focus and the text while the rows update.
+filterInput.addEventListener('input', () => {
+  if (!currentData) return;
+  renderGrid(currentData);
+});
 
 loadGrid();
