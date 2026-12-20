@@ -82,3 +82,5 @@ Setup on a new computer: it requires Node.js 24.22 or later. Do not run `npm ins
 - Playwright MCP: available to inspect, debug and interact with websites.
 - deliveries MCP: project-local server in `.agents/mcp/deliveries/`, registered in `opencode.json`, so agents can query pending deliveries and add or remove deliveries in `data/lliuraments.json` without editing the file by hand.
 - local-rag MCP: contains the authoritative project documentation. See the Local RAG section.
+- Google Drive, Sheets, Docs and Slides MCPs: configured globally; act on my Google account with OAuth (drive scope). Creating files is allowed; every other Drive tool asks me first; sharing and requesting access are denied.
+- Gmail MCP: configured globally (gmail.modify scope). Every Gmail tool asks me first, including sending; creating filters is denied.
